@@ -141,6 +141,11 @@
     .qx-tiles p { margin:0.3rem 0 0.5rem; font-size:0.875rem; line-height:1.5; color:var(--gray-36); }
     .qx-tsrc { display:inline-flex; align-items:center; flex-wrap:wrap; gap:0.4rem; font-size:0.8125rem; color:var(--gray-44); }
     .qx-tsrc em { font-style:normal; font-size:0.6875rem; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; border:1px solid var(--gray-85); padding:0 0.35rem; }
+    /* WBG design system treatment for the skills and curricula charts */
+    .qx-ds { border-top:4px solid var(--blue-12); }
+    .qx-ds .qx-det th { background:var(--blue-12) !important; color:#fff !important; font-family:var(--font-display); }
+    .qx-ds .qx-det tbody tr:nth-child(even) { background:var(--tint-blue-row); }
+    .qx-ds .qx-new span { background:var(--tint-blue-highlight); border:1px solid var(--blue-45); color:var(--blue-12); }
     @media (max-width:1070px) {
       .qx-hide-sm { display:none !important; }
       .qx-grid { display:none; }
