@@ -1127,6 +1127,7 @@ const QX_W3 = {
       w: 'Counts people learning on one platform, who are not the workforce; single-country counts can be small.' }
   ],
   also: [],
+  joins: [['Work activity', 'Index work activities follow O*NET, which lists the intermediate activities within each.'], ['Skills', 'Posting and certification skills use LinkedIn’s and Coursera’s own taxonomies. Track a fixed skill list over time, and treat skills absent from baseline postings as new.']],
   A: {
     labels: ['Information and communications technology', 'Business and administration', 'Science and engineering', 'Management', 'Clerical support', 'Teaching', 'Service and sales', 'Health'],
     use0: [13, 15, 9, 10, 6, 3, 4, 3],
@@ -1163,72 +1164,15 @@ const QX_URL = { ookla: 'https://registry.opendata.aws/speedtest-global-performa
 const QX_MIN = 'Sample size. Under the sampling standard (100 conversations per cell), countries outside the 12 high-usage countries can report about 42 activities each quarter, 53 with two quarters pooled and 69 with a year. Detailed cuts by occupation, industry or use type are smaller cells; country-level publication depends on sample size and may require pooling or suppression.';
 const QX_SELECT = 'Who uses AI: Index shares describe AI activity from people who use these tools, who are not a random sample. Supplemental figures describe the whole population or workforce, so gaps between them partly reflect who has access.';
 
-// Q1 illustrative country data (all values invented). g4 = % of population covered by 4G; g3 = % covered by 3G but not 4G; cons = consumer AI use per 100 people; api = API tokens per 1,000 people; rd = AI readiness from Ookla (0 to 100)
-const QX_CTRY = [
-  { id: 'X', n: CX, x: true, g4: 84, g3: 11, cons: 5.6, api: 33, rd: 67 },
-  { id: 'A', n: 'Country A', g4: 92, g3: 6, cons: 14.1, api: 55, rd: 78 }, { id: 'B', n: 'Country B', g4: 88, g3: 8, cons: 11.2, api: 38, rd: 70 },
-  { id: 'C', n: 'Country C', g4: 76, g3: 15, cons: 7.4, api: 22, rd: 61 }, { id: 'D', n: 'Country D', g4: 65, g3: 20, cons: 5.2, api: 12, rd: 52 },
-  { id: 'E', n: 'Country E', g4: 81, g3: 13, cons: 10.6, api: 31, rd: 66 }, { id: 'F', n: 'Country F', g4: 93, g3: 5, cons: 17.9, api: 70, rd: 84 },
-  { id: 'G', n: 'Country G', g4: 58, g3: 25, cons: 3.1, api: 6, rd: 41 }, { id: 'H', n: 'Country H', g4: 79, g3: 14, cons: 8.9, api: 26, rd: 63 },
-  { id: 'I', n: 'Country I', g4: 70, g3: 18, cons: 6.0, api: 15, rd: 55 }, { id: 'J', n: 'Country J', g4: 90, g3: 8, cons: 12.8, api: 47, rd: 74 },
-  { id: 'K', n: 'Country K', g4: 61, g3: 24, cons: 4.0, api: 9, rd: 47 }, { id: 'L', n: 'Country L', g4: 86, g3: 10, cons: 13.5, api: 44, rd: 72 },
-  { id: 'M', n: 'Country M', g4: 74, g3: 17, cons: 6.8, api: 18, rd: 58 }, { id: 'N', n: 'Country N', g4: 96, g3: 3, cons: 21.4, api: 88, rd: 88 }
-];
-// Q1 peer groups: ids lists the members; near picks the five countries closest to Country X on that measure
-const QX_PEERS = [
-  { k: 'geo', t: 'Geographic', d: 'Countries in the same region.', ids: ['C', 'D', 'E', 'H', 'I'] },
-  { k: 'asp', t: 'Aspirational', d: 'Higher-performing countries that ' + CX + ' aims to match.', ids: ['A', 'F', 'N'] },
-  { k: 'eco', t: 'Economic', d: 'Similar income (GNI per capita) and education levels, from World Bank WDI.', ids: ['D', 'E', 'H', 'I', 'M'] },
-  { k: 'gen', t: 'General Infrastructure', d: 'Similar electricity access and basic infrastructure, from World Bank WDI.', ids: ['B', 'C', 'D', 'I', 'K'] },
-  { k: 'dig', t: 'Digital Infrastructure', d: 'The five countries closest to ' + CX + ' on AI readiness from Ookla.', near: 'rd' }
-];
-// Q1 part b, US states only: consumer AI use decile (1 = lowest; Index, prospective) and AI readiness from Ookla (0 to 100). Illustrative.
-const QX_US = [
-  { n: 'California', d: 9, rd: 82 }, { n: 'New York', d: 9, rd: 85 }, { n: 'Massachusetts', d: 9, rd: 88 }, { n: 'Washington', d: 8, rd: 84 }, { n: 'Colorado', d: 8, rd: 81 },
-  { n: 'Illinois', d: 7, rd: 76 }, { n: 'Texas', d: 7, rd: 74 }, { n: 'Arizona', d: 6, rd: 72 }, { n: 'Florida', d: 6, rd: 71 }, { n: 'Georgia', d: 6, rd: 70 },
-  { n: 'Ohio', d: 5, rd: 69 }, { n: 'Montana', d: 4, rd: 58 }, { n: 'Kentucky', d: 3, rd: 55 }, { n: 'West Virginia', d: 2, rd: 44 }, { n: 'Mississippi', d: 2, rd: 48 }
-];
-// least-squares line and Pearson r for points {x, y}
-function qxFit(pts) {
-  const mx = d3.mean(pts, p => p.x), my = d3.mean(pts, p => p.y), sxx = d3.sum(pts, p => (p.x - mx) ** 2), sxy = d3.sum(pts, p => (p.x - mx) * (p.y - my)), syy = d3.sum(pts, p => (p.y - my) ** 2), b = sxy / sxx;
-  return { b, a: my - b * mx, r: sxy / Math.sqrt(sxx * syy) };
-}
-// Q1 chart data: coverage and ratio charts for each peer group, national and US-only correlation charts
-function qxQ1Build() {
-  const X = QX_CTRY.find(c => c.x), N = QX_CTRY.length, others = QX_CTRY.filter(c => !c.x), r2 = v => Math.round(100 * v) / 100, avg = (a, k) => d3.mean(a, c => c[k]);
-  // decile across all countries by rank (1 = lowest, 10 = highest)
-  const decile = key => { const m = new Map(); QX_CTRY.slice().sort((a, b) => a[key] - b[key]).forEach((c, i) => m.set(c.id, Math.min(10, Math.ceil(10 * (i + 1) / N)))); return m; };
-  const dec = { cons: decile('cons'), api: decile('api') };
-  const peersOf = t => t.ids ? others.filter(c => t.ids.includes(c.id)) : others.slice().sort((a, b) => Math.abs(a[t.near] - X[t.near]) - Math.abs(b[t.near] - X[t.near])).slice(0, 5);
-  const geo = peersOf(QX_PEERS[0]);
-  const tabs = QX_PEERS.map(t => {
-    const peers = peersOf(t), all = [X].concat(peers), labels = all.map(c => c.n);
-    return { k: t.k, t: t.t, d: t.d,
-      cov: { kind: 'bar', horizontal: true, stacked: true, noEnd: true, rowH: 40, min: 0, max: 100, unit: '%', hiY: [0], hiCol: INK, labels,
-        series: [{ name: 'Covered by 4G', color: T.blue, data: all.map(c => c.g4) }, { name: 'Covered by 3G but not 4G', color: T.gray400, data: all.map(c => c.g3) }, { name: 'Not covered by 3G or 4G', color: T.gray200, data: all.map(c => 100 - c.g4 - c.g3) }],
-        title: `Mobile network coverage: ${CX} and its ${t.t} peers`, sub: t.d + ' Share of the population (%).', src: `ITU mobile coverage by generation; ${t.k === 'dig' ? 'Ookla AI readiness' : 'World Bank WDI'} for peer selection. All country values are illustrative.`, alt: `Stacked bar chart of population coverage for ${CX} and its peers: 4G, 3G only, and neither. ${all.map(c => c.n + ' ' + c.g4 + '% 4G').join('; ')}.` },
-      ratio: { kind: 'bar', ref: true, unit: '×', tick: '', min: 0, labels: ['Consumer AI use', 'API tokens'],
-        series: [{ name: 'Country X against peers', color: ['consumer', 'api'], data: [r2(X.cons / avg(peers, 'cons')), r2(X.api / avg(geo, 'api'))] }],
-        legend: [{ name: 'Consumer AI use: ' + t.t + ' peers', color: 'consumer' }, { name: 'API tokens: geographic peers', color: 'api' }],
-        title: `${CX} against its peers (1 = same as peers)`, sub: `Consumer AI use is compared with the ${t.t} peers selected above; API tokens are always compared with geographic peers. Above 1 means more AI use than peers; below 1 means less.`, src: `Index: consumer AI use and API tokens per 1,000 people, country level. Peer groups from ${t.k === 'dig' ? 'Ookla AI readiness' : 'World Bank WDI and ITU'}. All values are illustrative.`, alt: `Bar chart of ${CX} relative to its peers: consumer AI use ${r2(X.cons / avg(peers, 'cons'))} times the ${t.t} peer average; API tokens ${r2(X.api / avg(geo, 'api'))} times the geographic peer average. 1 means the same as peers.` } };
-  });
-  // national: AI readiness on Y, AI use decile on X, one dot per country, with the linear fit and r
-  const nat = (key, lab) => {
-    const pts = QX_CTRY.map(c => ({ x: dec[key].get(c.id), y: c.rd, n: c.n, c: c.x ? ORANGE : T.blue })), f = qxFit(pts);
-    return { kind: 'scatter', pts, line: [{ x: 1, y: f.a + f.b }, { x: 10, y: f.a + 10 * f.b }], lineLabel: 'Linear fit', xmin: 0.5, xmax: 10.5, xint: true, ymin: 40, ymax: 100, legend: [{ name: 'Countries', color: T.blue }, { name: CX, color: ORANGE }],
-      xl: `${lab} AI use decile (Index; 1 = lowest, 10 = highest)`, yl: 'AI readiness from Ookla (0 to 100; axis starts at 40)', tip: p => ` ${p.n}: decile ${p.x}, AI readiness ${p.y}`, xh: lab + ' decile',
-      title: `${lab} AI use and AI readiness, countries`, sub: `One dot per country; ${CX} in orange. Linear fit: r = ${f.r.toFixed(2)}, n = ${N}. This shows association, not cause.`, src: 'Index: country deciles for consumer AI use and API tokens; AI readiness from Ookla (proposed). Values are illustrative.', alt: `Scatter plot of AI readiness from Ookla against ${lab.toLowerCase()} AI use decile, one dot per country; r = ${f.r.toFixed(2)}.` };
-  };
-  const usPts = QX_US.map(s => ({ x: s.d, y: s.rd, n: s.n, c: T.blue })), usF = qxFit(usPts);
-  const us = { kind: 'scatter', pts: usPts, line: [{ x: 1, y: usF.a + usF.b }, { x: 10, y: usF.a + 10 * usF.b }], lineLabel: 'Linear fit', xmin: 0.5, xmax: 10.5, xint: true, ymin: 40, ymax: 100, legend: [{ name: 'US states', color: T.blue }],
-    xl: 'Consumer AI use decile (Index, US states; 1 = lowest, 10 = highest)', yl: 'AI readiness from Ookla (0 to 100; axis starts at 40)', tip: p => ` ${p.n}: decile ${p.x}, AI readiness ${p.y}`, xh: 'State decile',
-    title: 'Consumer AI use and AI readiness, US states', sub: `One dot per state. Linear fit: r = ${usF.r.toFixed(2)}, n = ${QX_US.length}. Consumer AI use only; this view is illustrative.`, src: 'Index: consumer AI use decile by US state (prospective); AI readiness from Ookla by state (proposed). Values are illustrative.', alt: `Scatter plot of AI readiness from Ookla against consumer AI use decile for US states; r = ${usF.r.toFixed(2)}.` };
-  return {
-    title: `How does infrastructure limit AI use in ${CX}?`, peers: true, tabs,
-    nat: { cons: nat('cons', 'Consumer'), api: nat('api', 'API token') }, us,
-    tiles: [{ v: '2.1%', l: 'of monthly GNI per capita buys a 2 GB mobile data basket. Regional median: 2.8%; target: 2% or less', s: 'ITU price baskets', k: 's' }, { v: '78%', l: 'of people own a mobile phone. Regional median: 74%', s: 'ITU household ICT data', k: 's' }, { v: '24%', l: 'of households have a computer. Regional median: 31%', s: 'ITU household ICT data', k: 's' }, { v: '92%', l: 'of the population has access to electricity. Regional median: 88%', s: 'World Bank WDI', k: 's' }]
-  };
-}
+// Q1 part b: illustrative Admin 1 regions (no geography), with invented two-letter codes. q = mobile quality of user experience score, 0 to 100 (Ookla; placeholder scale); a = AI use decile, 1 = lowest (Index; null = hidden, too little activity); p = population (thousands)
+const QX_A1 = [
+  { n: 'AV', q: 40, a: null, p: 70 }, { n: 'BE', q: 40, a: null, p: 80 }, { n: 'BO', q: 40, a: 1, p: 390 }, { n: 'CA', q: 41, a: 1, p: 810 }, { n: 'CE', q: 40, a: 1, p: 680 },
+  { n: 'DA', q: 50, a: 2, p: 880 }, { n: 'DU', q: 53, a: 3, p: 330 }, { n: 'EL', q: 49, a: 2, p: 400 }, { n: 'FA', q: 41, a: 1, p: 330 }, { n: 'GO', q: 49, a: 1, p: 910 },
+  { n: 'HA', q: 46, a: 1, p: 310 }, { n: 'IL', q: 51, a: 2, p: 220 }, { n: 'JU', q: 38, a: null, p: 80 }, { n: 'KA', q: 44, a: 2, p: 160 }, { n: 'LO', q: 43, a: 2, p: 150 },
+  { n: 'MA', q: 47, a: 1, p: 1410 }, { n: 'NO', q: 52, a: 3, p: 370 }, { n: 'OR', q: 76, a: 4, p: 280 }, { n: 'PA', q: 58, a: 4, p: 710 }, { n: 'QU', q: 58, a: 3, p: 2050 },
+  { n: 'RI', q: 61, a: 3, p: 380 }, { n: 'SA', q: 55, a: 3, p: 280 }, { n: 'CR', q: 76, a: 5, p: 4440 }, { n: 'TU', q: 65, a: 4, p: 1610 }, { n: 'UL', q: 65, a: 4, p: 1140 },
+  { n: 'VE', q: 68, a: 4, p: 760 }, { n: 'WE', q: 63, a: 4, p: 1090 }
+].map(d => Object.assign(d, { id: d.n, n: d.n === 'CR' ? 'Capital Region (CR)' : 'Region ' + d.n }));
 // Language question: illustrative Admin 2 districts. r,c = hex grid position; s = median mobile download (Mbps, Ookla); a = AI use per 100 people (Index; null = hidden, too little activity); p = population (thousands)
 const QX_D1 = [
   { n: '01', r: 0, c: 2, s: 6, a: 4, p: 210 }, { n: '02', r: 0, c: 3, s: 9, a: 6, p: 180 }, { n: '03', r: 0, c: 4, s: 14, a: 7, p: 160 },
@@ -1241,18 +1185,50 @@ const QX_D1 = [
 // language question: share of AI activity in regional languages by district (null = hidden) and the main regional language (A or B); same order as QX_D1
 const QX_LM = { s: [48, 35, 22, null, 52, 30, 14, 18, 61, 44, 26, 12, 5, 10, 38, 29, 15, 8, 12, null, 41, 24, 46, 33], l: 'AAAAAAAAAAAAAABBBBBBBBBB'.split('') };
 
-const QX_ALL = [
+const QX = [
   // 1 ------------------------------------------------------------------
   {
-    g: { cons: 'c', api: 'a' }, supp: 'Connectivity',
-    ask: [{ q: 'Is AI use in Country X comparable to its peers? Is it the same for consumer activity and API?', sub: ['Peers would be based on: electricity access and other basic infrastructure, income, education, aspirational peers, and digital infrastructure such as network readiness from Ookla and ITU data'] }, 'How does AI readiness from Ookla’s data correlate with AI use in the AI Index?'],
+    g: { cons: 'c' }, supp: 'Connectivity',
+    ask: ['Is AI use higher or lower than expected, given how many people are online?', 'For people who are not online, is the gap network coverage, or getting people who are covered online?', 'How does the country compare with its region on data cost, device ownership and electricity?', 'How does quality of user experience compare with the region and the world?', 'If region-level (Admin 1) Index data become available: in which regions are both quality of user experience and AI use low?'],
     scope: 'The Index measures use, not infrastructure. Here infrastructure means network coverage and quality, the cost of data, devices and electricity, each measured by a supplemental dataset.',
-    index: [{ k: 'c', t: 'Consumer AI use', d: 'country decile for the share of the working-age population using AI monthly (1 = lowest)' }, { k: 'c', t: 'Consumer AI use by Admin 1 region', d: 'prospective; regional decile; part b' }, { k: 'a', t: 'API token volume', d: 'country decile for API tokens (1 = lowest)' }],
-    supps: [{ t: 'ITU', d: 'share of the total population covered by a 4G network; share of individuals using the internet on any device in the past three months (from household surveys); 2 GB mobile data basket as % of monthly GNI per capita; mobile phone ownership and household computers (household surveys)' }, { t: 'World Bank WDI', d: 'electricity access; income (GNI per capita) and education indicators, used to define peers' }, { t: 'AI Readiness from Ookla', d: 'how well web browsing, video streaming, video calls and gaming work on people’s own devices; country decile, country comparisons and Admin 1 values (part b); coverage, scoring method and licence to be agreed with Ookla' }, { t: 'WorldPop or census', d: 'working-age population by Admin 1, to weight Ookla measurements and for each region’s share of population (part b)' }],
+    index: [{ k: 'c', t: 'Consumer AI use', d: 'country decile for the share of the working-age population using AI monthly (1 = lowest); the share itself is not released' }, { k: 'c', t: 'Consumer AI use by Admin 1 region', d: 'prospective; regional decile; part b' }],
+    supps: [{ t: 'ITU', d: 'share of the total population covered by a 4G network; share of individuals using the internet on any device in the past three months (from household surveys)' }, { t: 'ITU price baskets', d: '2 GB mobile data basket as % of monthly GNI per capita' }, { t: 'ITU household ICT data, World Bank WDI', d: 'mobile phone ownership, household computers; electricity access' }, { t: 'Ookla Quality of User Experience (proposed contribution)', d: 'how well web browsing, video streaming, video calls and gaming work on people’s own devices; country decile, country comparisons and Admin 1 values (part b); coverage, scoring method and licence to be agreed with Ookla' }, { t: 'WorldPop or census', d: 'working-age population by Admin 1, to weight Ookla measurements and for each region’s share of population (part b)' }],
     also: [['Ookla on consumer quality of experience', 'https://www.berec.europa.eu/system/files/2024-04/BoR%20PC13%20%2823%29%2003%20Ookla.pdf', 'Ookla’s description of its measures']],
-    limits: ['How many people use AI. The Index gives only a decile rank. The share of people online shows potential AI users today, and 4G coverage potential users if everyone covered got online; neither counts actual AI users or is a strict limit.', 'Comparing the bars. Coverage and internet use are measured separately, and some internet users are outside 4G coverage, so the gap between them is approximate. Internet-use surveys cover different ages by country, and the Index decile is based on the working-age population.', 'Why people who are online do not use AI. The chart shows who could use it; skills, language (Question 8) and relevance explain more of it.', 'Cause, in the regional view. Regions with better user experience are usually richer and more urban too, so the view ranks regions for further study; it does not show that experience drives use.', 'Differences within regions. An Admin 1 figure can hide large gaps between cities and villages.', 'Geography. The regional view groups regions by quality of experience and AI use; it does not show where they are.', 'Sparsely populated regions. Admin 1 cells below the minimum amount of activity are hidden, so some remote regions, where coverage matters most, may be blank.', 'Quality of experience is measured only on devices running Ookla’s software. It reflects the plan, device, Wi-Fi, congestion and the services tested, not only the network. Regions with few measurements are unreliable, and none does not mean no network.', 'One score hides differences. A region can do well for web browsing and poorly for video calls. None of the activities measured is an AI service.', 'Timing. ITU coverage and internet-use figures are annual and lag; the Index is quarterly.'],
-    context: ['Target digital infrastructure where access limits adoption, by combining usage data with connectivity, electricity and device data.', 'The World Bank currently has high targets to ensure 600 million people are connected to the internet by 2030. As the World Bank makes progress towards this target, the AI Index data will help identify how many people are accessing AI with newfound internet access.'],
-    build() { return qxQ1Build(); }
+    limits: ['How many people use AI. The Index gives only a decile rank. The share of people online shows potential AI users today, and 4G coverage potential users if everyone covered got online; neither counts actual AI users or is a strict limit.', 'Comparing the bars. Coverage and internet use are measured separately, and some internet users are outside 4G coverage, so the gap between them is approximate. Internet-use surveys cover different ages by country, and the Index decile is based on the working-age population.', 'Why people who are online do not use AI. The chart shows who could use it; skills, language (Question 5) and relevance explain more of it.', 'Cause, in the regional view. Regions with better user experience are usually richer and more urban too, so the view ranks regions for further study; it does not show that experience drives use.', 'Differences within regions. An Admin 1 figure can hide large gaps between cities and villages.', 'Geography. The regional view groups regions by quality of experience and AI use; it does not show where they are.', 'Sparsely populated regions. Admin 1 cells below the minimum amount of activity are hidden, so some remote regions, where coverage matters most, may be blank.', 'Quality of experience is measured only on devices running Ookla’s software. It reflects the plan, device, Wi-Fi, congestion and the services tested, not only the network. Regions with few measurements are unreliable, and none does not mean no network.', 'One score hides differences. A region can do well for web browsing and poorly for video calls. None of the activities measured is an AI service.', 'Timing. ITU coverage and internet-use figures are annual and lag; the Index is quarterly.'],
+    context: ['Target digital infrastructure where access limits adoption, by combining usage data with connectivity, electricity and device data.', 'Use connectivity and access to inform decisions and investments.'],
+    build() {
+      const D = QX_A1, tot = D.reduce((s, d) => s + d.p, 0), seen = D.filter(d => d.a != null);
+      const aiDec = 3; // matches Country X's consumer AI use decile elsewhere in the mock
+      const cov = 88, onl = 54, cg = 100 - cov, ug = cov - onl, netDec = 4, connDec = 5, expDec = 4; // expDec: typical AI use decile among countries in the same internet-use decile (invented)
+      const basket = 2.1, phone = 78, comp = 24, elec = 92;
+      const cls = d => [d.q < 45 ? 0 : d.q <= 58 ? 1 : 2, d.a == null ? null : d.a <= 2 ? 0 : d.a === 3 ? 1 : 2];
+      const infra = D.filter(d => d.a != null && cls(d)[0] === 0 && cls(d)[1] === 0), dem = D.filter(d => d.a != null && cls(d)[0] > 0 && cls(d)[1] === 0), hid = D.filter(d => d.a == null);
+      const pp = a => Math.round(100 * a.reduce((s, d) => s + d.p, 0) / tot), nm = a => { const ids = a.map(d => d.n.replace('Region ', '')); return a.length === 1 ? a[0].n : 'Regions ' + ids.slice(0, -1).join(', ') + ' and ' + ids[ids.length - 1]; };
+      const access = { onl, ug, cg, cov };
+      const SP = [['Mobile', 'Country', 58, 3.4], ['Mobile', 'Regional median', 55, 3.6], ['Mobile', 'World median', 66, 2.8], ['Fixed', 'Country', 72, 2.2], ['Fixed', 'Regional median', 78, 1.9], ['Fixed', 'World median', 74, 2.1]];
+      const spk = (i, o) => { const labels = SP.map(r => r[0] + ': ' + (r[1] === 'Country' ? CX : r[1])), cols = SP.map(r => r[1] === 'Country' ? 'consumer' : 'supp');
+        return { kind: 'lollipop', labels, unit: o.unit, xt: o.series, tick: '', rowH: 44, noEnd: true, series: [{ name: o.series, color: cols, data: SP.map(r => r[i]) }],
+          legend: [{ name: CX, color: 'consumer' }, { name: 'Comparison: regional and world medians', color: 'supp' }],
+          title: o.title + ': ' + CX + ' against the region and the world', sub: o.sub + ' Latest quarter; mobile and fixed connections shown separately.', src: 'Ookla consumer quality of experience data (proposed contribution to the project). Values are illustrative.',
+          alt: 'Lollipop chart of ' + o.series.toLowerCase() + ' for mobile and fixed connections: ' + SP.map(r => r[0] + ' ' + (r[1] === 'Country' ? CX : r[1]) + ' ' + r[i] + o.unit).join('; ') + '.' }; };
+      const speed = { score: spk(2, { title: 'Quality of user experience', series: 'Quality of experience score (0 to 100)', unit: '', sub: 'Score from 0 to 100; higher is better.' }), load: spk(3, { title: 'Web page load time', series: 'Web page load time (seconds)', unit: ' s', sub: 'Seconds from when a page begins to load until all its elements have loaded; lower is better.' }) };
+      const head = ug > cg ? 'Most people who are offline live where there is a network' : 'The network itself is the largest gap';
+      // trend: least-squares fit of AI-use decile on ln(experience score); a curve, because deciles cannot go above 10
+      const lx = seen.map(d => Math.log(d.q)), mx = d3.mean(lx), my = d3.mean(seen, d => d.a);
+      const sl = d3.sum(seen, (d, i) => (lx[i] - mx) * (d.a - my)) / d3.sum(lx, v => (v - mx) ** 2), fit = x => my + sl * (Math.log(x) - mx);
+      const x0 = d3.min(seen, d => d.q), x1 = d3.max(seen, d => d.q), trendPts = d3.range(0, 41).map(i => { const x = x0 + (x1 - x0) * i / 40; return { x, y: Math.max(0, Math.min(10, fit(x))) }; });
+      const ABOVE = T.blue, BELOW = cssVar('--orange-64');
+      const scat = { kind: 'scatter', line: trendPts, lineLabel: 'Trend', find: true, above: ABOVE, below: BELOW, title: `Quality of user experience and consumer AI use in ${CX}, by region`, sub: 'One dot per Admin 1 region; latest quarter', src: 'Ookla consumer quality of experience data by Admin 1 region (proposed); Index consumer AI activity diffusion by Admin 1 (prospective); WorldPop or census working-age population. Values are illustrative.', alt: `Scatter plot for ${CX}: mobile quality of user experience score against consumer AI use decile, one dot per region.`, ymin: d3.min(seen, d => d.a) - 0.5, ymax: d3.max(seen, d => d.a) + 0.5, yint: true, clip: false, xmin: Math.floor((x0 - 3) / 5) * 5, xmax: Math.ceil((x1 + 3) / 5) * 5, tip: p => ` ${p.n}: experience score ${p.x}, AI use decile ${p.y} (${p.y >= Math.min(10, fit(p.x)) ? 'at or above' : 'below'} trend)`,
+        xl: 'Mobile quality of user experience score (Ookla; 0 to 100; axis does not start at 0)', yl: 'Consumer AI use decile (Index; 10 = highest)', pts: seen.map(d => ({ x: d.q, y: d.a, n: d.n, id: d.id, c: d.a >= Math.min(10, fit(d.q)) ? ABOVE : BELOW })) };
+      return {
+        title: `How does infrastructure limit AI use in ${CX}?`,
+        access, speed,
+        rank: { ai: aiDec, net: netDec, conn: connDec, exp: expDec },
+        tiles: [{ v: basket + '%', l: `of monthly GNI per capita buys a 2 GB mobile data basket. Regional median: 2.8%; target: 2% or less`, s: 'ITU price baskets', k: 's' }, { v: phone + '%', l: 'of people own a mobile phone. Regional median: 74%', s: 'ITU household ICT data', k: 's' }, { v: comp + '%', l: 'of households have a computer. Regional median: 31%', s: 'ITU household ICT data', k: 's' }, { v: elec + '%', l: 'of the population has access to electricity. Regional median: 88%', s: 'World Bank WDI', k: 's' }],
+        sub: { map: D, cls, scat, tot,
+          note: { head: `${infra.length} regions have both poor user experience and low AI use`, text: [`${nm(infra)} (${pp(infra)}% of the population) score below 45 on quality of experience and are in AI use deciles 1 or 2: candidates for network investment.`, `${nm(dem)} (${pp(dem)}% of the population) have adequate quality of experience but low AI use, so the network is unlikely to be what holds them back.`, `${hid.length} regions (${nm(hid)}) are hidden because they have too little activity to report. Better-scoring regions also tend to be richer and more urban, so treat this as a ranking for follow-up, not proof that speed drives use.`] } },
+      };
+    }
   },
   // 2 ------------------------------------------------------------------
   {
@@ -1288,53 +1264,58 @@ const QX_ALL = [
   // 3 ------------------------------------------------------------------
   {
     g: { use: 'c', act: 'c', occ: 'c', prof: 'c' }, supp: 'Labour and skills', worked: true,
-    ask: ['Is an increase in AI use for specific industries, from the AI Index, showing a change in hiring rate from LinkedIn data?', 'How are skills mentioned in job postings changing, how is AI use in those occupational topics and industries changing, and are they telling the same story or not?', 'What is the story of the state of AI skills and the state of AI skill acquisition (LinkedIn + Coursera)?', 'Can Work Activities from O*NET used in the AI Index be directly linked to LinkedIn skills?'],
-    index: [{ k: 'c', t: 'Use type: Work', d: 'work-related consumer AI activity' }, { k: 'c', t: 'Occupational topic', d: '15 topics that follow ISCO-08 occupation groups' }, { k: 'c', t: 'Intermediate work activity (IWA)', d: 'O*NET intermediate work activities used in the Index' }],
+    ask: ['Which occupations account for a growing share of work-related AI use?', 'Which work activities does AI support, within each occupation and overall, and how are they changing?', 'How does the proficiency of AI requests compare across occupations?', 'In the job market, which skills are employers requesting less, which more, and which are new?', 'Which fields are people getting certified in, AI and otherwise, and how is that shifting?', 'For topics that appear in both, are requested skills and certifications moving in the same direction? Where a related work activity exists, is its share of work-related AI use rising or falling?'],
+    index: [{ k: 'c', t: 'Use type: Work', d: 'work-related consumer AI activity' }, { k: 'c', t: 'Occupational topic', d: '15 topics that follow ISCO-08 occupation groups' }, { k: 'c', t: 'Work activity', d: 'broad O*NET general work activities (GWAs); no occupation-by-IWA breakdown' }, { k: 'c', t: 'Proficiency', d: 'estimated level of expertise, from the wording of the request: low, medium or high' }],
     limits: ['Demand and certifications. Job postings and certifications use different measures, categories and populations. Compare the direction of change only; they cannot be subtracted or ranked against each other, and do not show a shortage or surplus.', 'What people can do without AI. The Index shows what they ask AI to do, not their underlying skill.', 'Activity is not people: heavy users and automated agents count many times, so a growing share can reflect a few intensive users.', 'Who posts and who certifies. Online job postings over-represent formal, urban jobs; platform learners are not the workforce; certifications listed on LinkedIn are self-reported.', 'Cause. A skill falling in postings can reflect the business cycle or other shifts in demand, not AI: compare with other skills over the same period before attributing a change to AI.', QX_MIN],
     context: ['Update TVET and higher education curricula toward the skills people need, based on how AI is used.'],
     build() {
-      const W = QX_W3, A = W.A, u0 = A.use0, u1 = A.use;
-      // the six industry groups used in the Q4 industry chart; 2026 Q3 shares match that chart, 2025 Q1 shares are invented
-      const IND = ['Information and communication', 'Real estate, professional, scientific, technical and administrative', 'Financial and insurance activities', 'Trade, transport, accommodation and food', 'Education', 'Public administration'];
-      const cNow = [24, 20, 11, 15, 12, 6], cWas = [21, 18, 11, 13, 11, 5], aNow = [38, 18, 21, 11, 5, 3], aWas = [33, 17, 19, 10, 5, 3];
-      // LinkedIn's industry names; values are illustrative because the AI Labour Market Update reports hiring by country and AI-exposure group, not by industry
-      const LIN = ['Technology, information and media', 'Professional services', 'Financial services', 'Manufacturing', 'Retail', 'Healthcare', 'Government and public sector', 'Education'], linH = [-14, -9, -6, -4, -5, -3, -2, -7];
-      const ind = { kind: 'bars', horizontal: true, signed: true, rowH: 44, tick: '', labels: IND, unit: ' pts', min: -2, max: 6, legend: [{ name: 'Consumer activity at work', color: 'consumer' }, { name: 'API use', color: 'api' }],
-        series: [{ name: 'Consumer activity at work', color: 'consumer', data: cNow.map((v, i) => v - cWas[i]) }, { name: 'API use', color: 'api', data: aNow.map((v, i) => v - aWas[i]) }],
-        title: `Growth of AI use by industry, ${CX}`, sub: 'Change in each industry’s share of consumer AI activity at work and of API tokens, 2025 Q1 to 2026 Q3 (percentage points)', src: 'Index: consumer AI use by industry (work use type); API token volume by industry. Values are illustrative.', alt: `Diverging horizontal bar chart for ${CX}: change in share of consumer AI activity at work and of API tokens across six industry groups, 2025 Q1 to 2026 Q3.` };
-      const hireInd = { kind: 'bars', horizontal: true, signed: true, rowH: 34, tick: '', labels: LIN, unit: '%', min: -16, max: 0, series: [{ name: 'Change in hiring rate, year on year (illustrative)', color: T.blue, data: linH }],
-        title: `Hiring rate by industry, ${CX}`, sub: 'Year-on-year change in hiring rate (%), by LinkedIn industry', src: 'LinkedIn industry data (partnership data). Values are illustrative.', alt: 'Horizontal bar chart of illustrative year-on-year change in hiring rate for eight LinkedIn industries; all negative.' };
-      const dU = A.labels.map((l, i) => ({ l, d: u1[i] - u0[i] })).sort((x, y) => y.d - x.d);
-      const useChg = { kind: 'bars', horizontal: true, signed: true, rowH: 34, tick: '', min: 0, max: 5, labels: dU.map(x => x.l), unit: ' pts', series: [{ name: 'Change in share of work-related consumer AI activity (percentage points)', color: 'consumer', data: dU.map(x => x.d) }],
-        title: `Change in AI use by occupational topic, ${CX}`, sub: 'Change in each occupational topic’s share of work-related consumer AI activity, 2025 Q1 to 2026 Q3 (percentage points)', src: 'Index: work use type, occupational topic. Values are illustrative.', alt: `Horizontal bar chart for ${CX}: change in share of work-related consumer AI activity for eight occupational topics, 2025 Q1 to 2026 Q3.` };
-      // occupational topics for the Chart 3 pair; all values below are illustrative, as neither source publishes an occupation split
-      const OCC = A.labels;
-      const cour = { kind: 'bars', horizontal: true, labels: OCC, unit: '%', max: 25, rowH: 30, series: [{ name: 'Share of generative AI course enrollments (%)', color: NAVY, data: [21, 18, 12, 9, 10, 8, 12, 10] }],
-        title: 'Coursera: Skill Demand by occupational topic', sub: 'Share of generative AI course enrollments in each occupational topic (%)', src: 'Coursera (partnership data). Values are illustrative.', alt: 'Horizontal bar chart of illustrative shares of Coursera generative AI course enrollments across eight occupational topics.' };
-      // example O*NET intermediate work activities, paraphrased; values are illustrative
-      const IWA = [['Analyze data to identify trends', 18], ['Write computer code', 14], ['Draft documents and reports', 12], ['Create visual content', 9], ['Translate written material', 8], ['Teach or train others', 7], ['Plan projects and schedules', 6], ['Answer customer questions', 5]];
-      const iwa = { kind: 'bars', horizontal: true, labels: IWA.map(x => x[0]), unit: '%', max: 25, rowH: 34, series: [{ name: 'Share of work-related consumer AI activity (illustrative)', color: 'consumer', data: IWA.map(x => x[1]) }],
-        title: 'Intermediate work activities (IWAs) used in the AI Index', sub: 'Share of work-related consumer AI activity (%), eight example IWAs', src: 'Index: O*NET intermediate work activities. Values are illustrative.', alt: 'Horizontal bar chart of illustrative shares of work-related consumer AI activity for eight example intermediate work activities.' };
-      // LinkedIn AI Labour Market Update, November 2026: US cybersecurity talent, fastest-growing skills; growth as published
-      const gs = { kind: 'bars', horizontal: true, labels: ['Anthropic Claude', 'Platform Engineering', 'Enterprise Support', 'Compliance Operations', 'Executive Advisory', 'AI Governance', 'Microsoft Certified Desktop Support Technician', 'AI Security', 'Reducing Operating Costs', 'Multi-agent Systems'], unit: '%', rowH: 26,
-        series: [{ name: 'Growth in postings (%)', color: NAVY, data: [1081, 748, 698, 591, 519, 512, 481, 476, 470, 448] }],
-        title: 'Fastest-growing AI skills, US cybersecurity talent', sub: 'Growth in LinkedIn job postings (%)', src: 'LinkedIn, AI Labour Market Update, November 2026. Values as published.', alt: 'Horizontal bar chart of the ten fastest-growing skills in US cybersecurity talent on LinkedIn, by percentage growth.' };
-      const vf = { kind: 'bars', horizontal: true, labels: OCC, unit: '%', max: 30, rowH: 30, series: [{ name: 'Share of verified AI skills (%)', color: TEAL, data: [24, 20, 12, 10, 8, 6, 11, 9] }],
-        title: 'LinkedIn: Verified Skills by occupational topic', sub: 'Share of verified AI skills held by members in each occupational topic (%)', src: 'LinkedIn, verified skills (partnership data). Values are illustrative; LinkedIn publishes no counts by occupation.', alt: 'Horizontal bar chart of illustrative shares of verified AI skills across eight occupational topics.' };
-      // number of AI skills among each topic's most characteristic skills (Skill Genome), at two dates
-      const genome = { kind: 'bars', horizontal: true, labels: OCC, unit: ' skills', max: 12, rowH: 40, series: [{ name: '2025 Q1', color: cssVar('--blue-46') + '66', data: [6, 5, 4, 3, 2, 2, 3, 2] }, { name: '2026 Q3', color: T.blue, data: [9, 7, 5, 4, 3, 2, 4, 3] }],
-        legend: [{ name: '2025 Q1', color: cssVar('--blue-46') + '66' }, { name: '2026 Q3', color: T.blue }],
-        title: 'LinkedIn: Skill Genome Flow by occupational topic', sub: 'Number of AI skills among the 50 most characteristic skills of each occupational topic, 2025 Q1 and 2026 Q3', src: 'LinkedIn, Skills Genome (partnership data). Values are illustrative.', alt: 'Grouped horizontal bar chart of illustrative counts of AI skills in each occupational topic’s skill genome, 2025 Q1 and 2026 Q3.' };
+      const W = QX_W3, A = W.A, u0 = A.use0, u1 = A.use, n = A.labels.length;
+      const ch = A.labels.map((l, i) => ({ l, d: u1[i] - u0[i] })).sort((x, y) => y.d - x.d);
+      const occ = W.B[qxOcc], rows = occ.rows;
+      // invented change since 2025 Q1 in each activity's share, signed to agree with the all-occupation table below
+      const DL = { 'Working with computers': 2, 'Analyzing data or information': 2, 'Thinking creatively': 1, 'Interpreting the meaning of information for others': 1, 'Documenting and recording information': 1, 'Training and teaching others': 1, 'Making decisions and solving problems': 0, 'Providing consultation and advice to others': -1, 'Getting information': -1, 'Communicating with people outside the organization': -1 };
+      const now = rows.map(r => r[1] + r[2] + r[3]), was = rows.map((r, i) => Math.max(1, now[i] - DL[r[0]]));
+      // share of all work-related consumer AI activity, [activity, 2025 Q1, 2026 Q3] (invented)
+      const ACT = [['Working with computers', 13, 15], ['Analyzing data or information', 11, 12], ['Thinking creatively', 9, 10], ['Interpreting the meaning of information for others', 5, 6], ['Organizing, planning, and prioritizing work', 6, 5], ['Assisting and caring for others', 2, 3]];
+      const tot = rows.reduce((s, r) => s + r[1] + r[2] + r[3], 0), mhp = Math.round(100 * rows.reduce((s, r) => s + r[2] + r[3], 0) / tot);
+      const split = o => { const t = [1, 2, 3].map(k => o.rows.reduce((s, r) => s + r[k], 0)), all = t[0] + t[1] + t[2]; return t.map(v => v / all); };
+      const whole = v => { const x = v.map(y => Math.round(100 * y)); x[1] = 100 - x[0] - x[2]; return x; };
+      const wAll = u1.reduce((s, v) => s + v, 0), avg = [0, 1, 2].map(k => W.B.reduce((s, o) => s + split(o)[k] * u1[A.labels.indexOf(o.id)], 0) / wAll);
+      const prof = W.B.map(o => [o.id, whole(split(o))]).sort((x, y) => y[1][2] - x[1][2] || x[1][0] - y[1][0]).concat([['Eight occupations combined', whole(avg)]]);
       const sk = [['Content writing', -1.1, 1], ['Translation', -0.9, 1], ['Copyediting and proofreading', -0.7, 1], ['Graphic design', -0.6, 1], ['Data entry', -0.5, 1], ['Data analysis', 0.8, 1], ['Using generative AI tools (AI literacy)', 1.2, 2], ['Machine learning (AI engineering)', 0.4, 2], ['Project management', 0.3, 0], ['Client relationship management', 0.2, 0], ['Patient care', 0.6, 0], ['Electrical installation and maintenance', 0.3, 0]].sort((x, y) => x[1] - y[1]);
       const fresh = ['Prompt writing', 'Reviewing AI output', 'AI policy and governance', 'Building AI agents'];
+      const ex = sk.filter(s => s[2] === 1), ot = sk.filter(s => s[2] === 0), av = a => r1(a.reduce((s, x) => s + x[1], 0) / a.length);
+      // [field, Coursera completions change, LinkedIn posted certifications change] in percentage points; kept as two separate series
+      const cf = [['Content writing and editing', -1.0, -0.7], ['Graphic design', -0.9, -0.8], ['Translation', -0.5, -0.3], ['Electrical and technical trades', 0.4, 0.2], ['Healthcare and caregiving', 0.5, 0.7], ['AI engineering', 0.6, 0.9], ['Project management', 0.7, 0.4], ['Cybersecurity', 0.8, 1.0], ['Data analytics', 1.2, 0.9], ['AI literacy', 2.1, 1.6]];
+      // direction of change only, for topics matched by hand between the postings list and the certification fields: [shown as, posting skill, certification field]
+      const MATCH = [['AI literacy', 'Using generative AI tools (AI literacy)', 'AI literacy'], ['AI engineering', 'Machine learning (AI engineering)', 'AI engineering'], ['Data analysis', 'Data analysis', 'Data analytics'], ['Project management', 'Project management', 'Project management'], ['Content writing', 'Content writing', 'Content writing and editing'], ['Graphic design', 'Graphic design', 'Graphic design'], ['Translation', 'Translation', 'Translation'], ['Healthcare and caregiving', 'Patient care', 'Healthcare and caregiving'], ['Electrical and technical trades', 'Electrical installation and maintenance', 'Electrical and technical trades']];
+      // related O*NET general work activity for each topic: [activity, closeness of match, change in its share of work-related consumer AI activity (invented)]
+      const dAct = n => { const x = ACT.find(y => y[0] === n); return x[2] - x[1]; };
+      const REL = Object.fromEntries([['AI engineering', 'Working with computers', 'Loose match'], ['Data analysis', 'Analyzing data or information', 'Close match'], ['Project management', 'Organizing, planning, and prioritizing work', 'Loose match'], ['Content writing', 'Thinking creatively', 'Loose match'], ['Graphic design', 'Thinking creatively', 'Loose match'], ['Translation', 'Interpreting the meaning of information for others', 'Reasonable match'], ['Healthcare and caregiving', 'Assisting and caring for others', 'Loose match']].map(x => [x[0], [x[1], x[2], dAct(x[1])]]));
+      const dirs = { rows: MATCH.map(m => { const c = cf.find(x => x[0] === m[2]); return { n: m[0], skill: m[1], field: m[2], v: [sk.find(x => x[0] === m[1])[1], c[1], c[2]], rel: REL[m[0]] }; }),
+        onlySkill: sk.filter(x => !MATCH.some(m => m[1] === x[0])).map(x => [x[0], x[1]]), onlyField: cf.filter(x => !MATCH.some(m => m[2] === x[0])).map(x => [x[0], x[1], x[2]]) };
       const CC = [T.gray400, T.gray400, TEAL], LEG = [{ name: 'AI skills', color: TEAL }, { name: 'Other skills', color: T.gray400 }];
       const sLo = v => Math.floor(Math.min.apply(null, v) * 1.6 * 2) / 2, sHi = v => Math.ceil(Math.max.apply(null, v) * 1.45 * 2) / 2;
       return {
         title: `What signals should inform changes to curricula and skills programs in ${CX} as AI adoption increases?`,
+        A: { rows: ch.map(c => { const i = A.labels.indexOf(c.l); return { n: c.l, from: u0[i], to: u1[i], d: c.d }; }).sort((x, y) => y.d - x.d || y.to - x.to) },
+        B: { ds: true, kind: 'bars', horizontal: true, rowH: 52, labels: rows.map(r => r[0]), unit: '%', max: qxNice([now, was], 5, 1.25), series: [{ name: '2025 Q1', color: cssVar('--blue-46') + '66', data: was }, { name: '2026 Q3', color: T.blue, data: now }],
+          title: `What broad work activities people in this occupation in ${CX} use AI for`, sub: 'Share of the occupation’s work-related consumer AI activity (%), by O*NET general work activity (GWA), 2025 Q1 and 2026 Q3. The five largest activities are shown.', src: 'Index: work use type, occupational topic, general work activities (GWAs). Values are illustrative.', alt: `Grouped bar chart for ${CX}: general work activities by share of the selected occupation’s work-related consumer AI activity, 2025 Q1 and 2026 Q3.` },
+        acts: { rows: ACT.map(x => ({ n: x[0], from: x[1], to: x[2], d: x[2] - x[1] })).sort((x, y) => y.d - x.d || y.to - x.to), title: `Work activities across all occupations in ${CX}`, sub: 'Share of all work-related consumer AI activity, for the activities matched in table F. Largest increase first.', col: 'Work activity', src: 'Index: work use type, general work activities (GWAs). Values are illustrative.' },
         C: { ds: true, kind: 'bars', horizontal: true, signed: true, rowH: 38, tick: '', labels: sk.map(s => s[0]), unit: ' pts', min: sLo(sk.map(s => s[1])), max: sHi(sk.map(s => s[1])), series: [{ name: 'Change in share of postings, 2025 Q1 to 2026 Q3 (percentage points)', color: sk.map(s => CC[s[2]]), data: sk.map(s => s[1]) }], legend: LEG,
           title: `Change in the skills employers request in ${CX}`, sub: 'Share of LinkedIn job postings requesting each skill: change from 2025 Q1 to 2026 Q3, in percentage points. A selection for illustration, including trade and care skills.', src: 'LinkedIn job postings (partnership data). Values are illustrative.', alt: `Diverging bar chart for ${CX}: change in the share of job postings requesting twelve skills.` },
-        ind: ind, hireInd: hireInd, useChg: useChg, cour: cour, iwa: iwa, gs: gs, vf: vf, genome: genome,
-        fresh
+        D: { ds: true, hiY: cf.map((x, i) => x[0].startsWith('AI ') ? i : -1).filter(i => i >= 0), hiCol: TEAL, kind: 'bars', horizontal: true, signed: true, rowH: 52, tick: '', labels: cf.map(s => s[0]), unit: ' pts', min: sLo(cf.map(s => Math.min(s[1], s[2]))), max: Math.ceil(sHi(cf.map(s => Math.max(s[1], s[2])))),
+          series: [{ name: 'Coursera course completions (percentage points)', color: NAVY, data: cf.map(s => s[1]) }, { name: 'LinkedIn posted certifications (percentage points)', color: T.blue, data: cf.map(s => s[2]) }],
+          legend: [{ name: 'Coursera course completions', color: NAVY }, { name: 'LinkedIn posted certifications', color: T.blue }],
+          title: `Change in the fields people get certified in, ${CX}`, sub: 'Share of certifications in each field, by source: change from 2025 Q1 to 2026 Q3, in percentage points. AI fields are named in bold teal.', src: 'Coursera course completions and LinkedIn posted certifications (partnership data), shown separately because the two are not directly comparable. Values are illustrative.', alt: `Grouped diverging bar chart for ${CX}: change in the share of certifications by field, from Coursera completions and LinkedIn posted certifications, including AI skills.` },
+        noteA: { head: `AI is moving fastest into ${lcs(ch[0].l)}`, text: [`${ch[0].l} gained ${ch[0].d} points of work-related consumer AI activity in ${CX} since 2025 Q1, and ${lcs(ch[1].l)} ${ch[1].d} points. ${A.labels[0]} still has the largest share (${u1[0]}%).`, 'A rising share shows where AI is becoming part of work, which is where curricula need to change first.'] },
+        noteB: { head: 'Where learners will meet AI at work', text: ['The activities at the top are where graduates are most likely to meet AI.', `${mhp}% of this occupation’s AI requests in ${CX} are at medium or high proficiency. The Index rates proficiency by occupational topic, not by activity.`] },
+        noteC: { head: '', text: [] },
+        noteD: { head: '', text: [] },
+        fresh,
+        dirs,
+        prof,
+        profTile: [{ v: mhp + '%', l: `of this occupation’s AI requests in ${CX} are at medium or high proficiency (rated for the occupation as a whole, not by activity)`, s: 'Index: proficiency by occupational topic', k: 'c' }]
       };
     }
   },
@@ -1342,7 +1323,7 @@ const QX_ALL = [
   {
     g: { cons: 'c', api: 'a', ind: 'b', mod: 'a' }, supp: 'Developers and firm surveys',
     ask: ['In which industries is AI being built into products and workflows through the API, and how does that compare with consumer AI activity at work in the same industries?', 'Do API users build on open-source or proprietary models, and from which regions?', 'How large is the developer base, and what do firm surveys say about firms’ own AI use?'],
-    scope: 'The Index sees API token volumes by country and industry. A client can be a large firm, a small business or an individual developer, and the Index cannot tell them apart, so API use measures building with AI, not enterprise adoption.',
+    scope: 'The Index sees API token volumes reported by coalition firms, by country and industry. A client can be a large firm, a small business or an individual developer, and the Index cannot tell them apart, so API use measures building with AI, not enterprise adoption.',
     index: [{ k: 'c', t: 'Consumer AI use at work by industry', d: '10 industry groups, work use type' }, { k: 'a', t: 'API token volume by industry', d: 'share of API tokens, 10 industry groups' }, { k: 'a', t: 'Open-source vs proprietary model use', d: 'share of API tokens' }, { k: 'a', t: 'Region of origin of models used', d: 'share of API tokens' }],
     supps: [{ t: 'GitHub Innovation Graph', d: 'developers active in the country, by quarter' }, { t: 'National enterprise ICT surveys', d: 'share of firms using AI, by size and sector, where they exist' }],
     also: [['GitHub Innovation Graph', 'https://github.com/github/innovationgraph', 'developers by economy and quarter; CC0'], ['Cetic.br ICT Enterprises 2024', QX_URL.cetic, 'Brazil: 13% of enterprises with 10+ employees used AI'], ['US Census Bureau BTOS', QX_URL.btos, 'biweekly; 19.8% of US businesses used AI as of 3 May 2026']],
@@ -1489,7 +1470,7 @@ const QX_ALL = [
   {
     g: { api: 'a', ind: 'a', mod: 'a' }, supp: 'Developers and model hubs',
     ask: ['Where are open models used, and how does that compare with proprietary models: what share of API tokens goes to open models, and is it rising?', 'In which industries do open models carry more of API use than proprietary models?', 'How does the region of origin of open models differ from that of proprietary models?', 'How much open-model use falls outside the Index, such as models that people download and run themselves?'],
-    scope: 'The Index sees API tokens. Open models that a firm hosts itself or a person runs on their own device do not pass through those APIs, so the Index shows open-model use through hosted APIs, not all open-model use.',
+    scope: 'The Index sees API tokens reported by coalition firms. Open models that a firm hosts itself or a person runs on their own device do not pass through those APIs, so the Index shows open-model use through hosted APIs, not all open-model use.',
     index: [{ k: 'a', t: 'Open-source vs proprietary model use', d: 'share of API tokens' }, { k: 'a', t: 'API token volume by industry, split by open and proprietary', d: 'needs a new Index cut (part a)' }, { k: 'a', t: 'Region of origin of models used, split by open and proprietary', d: 'needs a new Index cut (part b)' }, { k: 'b', t: 'Regional and world aggregates', d: 'the same measures, for comparison' }],
     supps: [{ t: 'Hugging Face: downloads by country', d: 'country-level downloads of open models, and models uploaded by organisations in the country (data-partner request)' }, { t: 'GitHub: open repositories', d: 'public repositories, developers, pushes and open-source licences by economy, quarterly (Innovation Graph); AI repositories identified from repository topics and libraries through the GitHub API' }, { t: 'Developer surveys', d: 'which models developers use and why, by country, where respondents allow' }],
     limits: ['Self-hosted use. Open models run on a firm’s own servers or a person’s device do not pass through the API, so the open share shown covers hosted API use only.', 'What counts as open. The open or proprietary label comes from the reporting firms; models with open weights but restrictive licences may be classified either way.', 'Downloads and repositories. A download is not a user and many downloads are automated or repeated; a repository can be a tutorial or a fork. Treat both as signals of interest and building, not of use.', 'Tokens are not firms or people: one large client can dominate an industry, and models differ in price per token.', 'Country attribution. Tokens are assigned to a country by the reporting firms, so AI built abroad and used in Country X may not be counted here.', QX_MIN],
@@ -1548,9 +1529,15 @@ const QX_ALL = [
   }
 ];
 
-// display order: the language question (index 4) sits at position 8
-const QX = [0, 1, 2, 7, 3, 5, 6, 4, 8, 9].map(i => QX_ALL[i]);
-let qxSel = -1, qxCharts = [], qxSG = 'vf', qxPeer = 'geo', qxScope = 'nat';
+let qxSel = -1, qxCharts = [], qxOcc = 0, qxReg = 0, qxTab = 0, qxHi = '';
+// illustrative Admin 1 regions for the language question: c = share of AI activity, h = main language spoken (%), languages in the question's order
+const QX_REG6 = [
+  { n: 'Capital region', c: [78, 18, 3, 0, 1], h: [80, 5, 10, 2, 3] },
+  { n: 'Northern region', c: [62, 8, 22, 4, 4], h: [38, 1, 48, 9, 4] },
+  { n: 'Central region', c: [80, 11, 5, 1, 3], h: [76, 2, 15, 4, 3] },
+  { n: 'Southern region', c: [70, 9, 4, 13, 4], h: [52, 1, 9, 34, 4] },
+  { n: 'Coastal region', c: [76, 16, 4, 1, 3], h: [70, 4, 20, 3, 3] }
+];
 const qxCol = k => k === 'consumer' ? MCOL.consumer : k === 'api' ? MCOL.api : k === 'supp' ? T.gray400 : k;
 function qxSq(k, s) {
   const bg = k === 'c' ? MCOL.consumer : k === 'a' ? MCOL.api : k === 's' ? T.gray400 : `linear-gradient(90deg, ${MCOL.consumer} 50%, ${MCOL.api} 50%)`;
@@ -1582,17 +1569,29 @@ function qxBarCfg(c, narrow) {
   const hiTick = c.hiY ? { color: x => c.hiY.includes(x.index) ? c.hiCol : Chart.defaults.color, font: x => ({ size: narrow ? 12 : 14, weight: c.hiY.includes(x.index) ? '700' : '400' }) } : { font: { size: narrow ? 12 : 14 } };
   const hz = !!c.horizontal, st = !!c.stacked, tick = v => v + (c.tick != null ? c.tick : c.unit);
   const lab = l => narrow && /^\d{4} Q\d$/.test(l) && I18N.lang !== 'zh' ? l.split(' ') : wrap(l, narrow ? (hz ? 15 : 11) : (hz ? 26 : 16));
-  return { type: 'bar', plugins: [qxEndLabels, qxRefOne],
+  return { type: 'bar', plugins: [qxEndLabels],
     data: { labels: c.labels.map(lab), datasets: c.series.map(s => ({ label: s.name, data: s.data, backgroundColor: Array.isArray(s.color) ? s.color.map(qxCol) : qxCol(s.color), borderRadius: 0, maxBarThickness: c.rowH ? 22 : hz ? (st ? 26 : 16) : 44, categoryPercentage: st ? 0.7 : 0.78, barPercentage: 0.92 })) },
     options: { indexAxis: hz ? 'y' : 'x', layout: { padding: hz ? { right: 34 } : { top: 20 } },
-      plugins: { legend: { display: false }, qxEnd: { unit: c.unit, horiz: hz, stacked: st, signed: !!c.signed, off: !!c.noEnd }, qxRefOne: { on: !!c.ref }, tooltip: { callbacks: { title: t => flat(t[0].label).replace(/,/g, ' '), label: t => ` ${t.dataset.label}: ${t.parsed[hz ? 'x' : 'y']}${c.unit}` } } },
+      plugins: { legend: { display: false }, qxEnd: { unit: c.unit, horiz: hz, stacked: st, signed: !!c.signed, off: !!c.noEnd }, tooltip: { callbacks: { title: t => flat(t[0].label).replace(/,/g, ' '), label: t => ` ${t.dataset.label}: ${t.parsed[hz ? 'x' : 'y']}${c.unit}` } } },
       scales: hz ? { x: { stacked: st, beginAtZero: true, min: c.min, max: c.max, ticks: { callback: tick } }, y: { stacked: st, grid: { display: false }, ticks: Object.assign({ autoSkip: false }, hiTick) } }
                  : { y: { stacked: st, beginAtZero: true, max: c.max, ticks: { callback: tick } }, x: { stacked: st, grid: { display: false }, ticks: { autoSkip: false, maxRotation: 0, minRotation: 0, font: { size: narrow ? 10 : 13 } } } } } };
 }
-// dashed reference line at 1 (same as peers) for ratio charts
-const qxRefOne = { id: 'qxRefOne', afterDatasetsDraw(ch, a, o) {
-  if (!o.on) return; const ctx = ch.ctx, ca = ch.chartArea, y = ch.scales.y.getPixelForValue(1); ctx.save(); ctx.setLineDash([6, 4]); ctx.lineWidth = 1.5; ctx.strokeStyle = INK;
-  ctx.beginPath(); ctx.moveTo(ca.left, y); ctx.lineTo(ca.right, y); ctx.stroke(); ctx.restore(); } };
+// lollipop: a thin stem from zero with a dot and the value at the end; per-row colours come from series.color
+const qxLolli = { id: 'qxLolli', afterDatasetsDraw(ch, a, o) {
+  const ctx = ch.ctx, ds = ch.data.datasets[0], m = ch.getDatasetMeta(0); ctx.save(); ctx.font = '600 13px ' + Chart.defaults.font.family; ctx.textBaseline = 'middle';
+  m.data.forEach((el, i) => { const col = Array.isArray(ds.backgroundColor) ? ds.backgroundColor[i] : ds.backgroundColor;
+    ctx.beginPath(); ctx.arc(el.x, el.y, 7, 0, 2 * Math.PI); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff'; ctx.stroke();
+    ctx.fillStyle = INK; ctx.textAlign = 'left'; ctx.fillText(ds.data[i] + (o.unit || ''), el.x + 13, el.y); });
+  ctx.restore(); } };
+function qxLolliCfg(c, narrow) {
+  const cfg = qxBarCfg(Object.assign({}, c, { horizontal: true, noEnd: true }), narrow);
+  cfg.plugins = [qxLolli];
+  cfg.options.plugins.qxLolli = { unit: c.unit };
+  cfg.data.datasets.forEach(d => { d.maxBarThickness = 3; d.barPercentage = 1; d.categoryPercentage = 0.9; });
+  cfg.options.layout = { padding: { right: 80 } };
+  cfg.options.scales.x.title = { display: true, text: c.xt, font: { weight: '600' } };
+  return cfg;
+}
 // linked bars: one row per language, with aligned bar columns for audio training data, share of the population and share of AI activity, and the gap
 function qxLangBars(c) {
   const bar = (v, col, max, suf) => v == null ? `<span style="color:${T.gray600};font-size:0.8125rem;">No score</span>` : `<div style="display:flex;align-items:center;gap:0.5rem;"><div style="flex:1;background:#eef0f4;height:18px;"><div style="width:${Math.max(1, v / max * 100)}%;height:100%;background:${col};"></div></div><b style="min-width:2.6em;font-size:0.875rem;color:${INK};">${v}${suf}</b></div>`;
@@ -1607,14 +1606,106 @@ const qxPtLabels = { id: 'qxPtLab', afterDatasetsDraw(ch, a, o) {
   if (!o.on) return; const ctx = ch.ctx, m = ch.getDatasetMeta(0); ctx.save(); ctx.font = '600 12px ' + Chart.defaults.font.family; ctx.fillStyle = INK; ctx.textBaseline = 'middle';
   m.data.forEach((el, i) => { const p = ch.data.datasets[0].data[i], r = p.r || 6; if (p.al === 'D') { ctx.textAlign = 'center'; ctx.fillText(I18N.t(p.s || ''), el.x, el.y + r + 10); return; } if (p.al === 'T') { ctx.textAlign = 'right'; ctx.fillText(I18N.t(p.s || ''), el.x + 4, el.y - r - 8); return; } ctx.textAlign = p.al === 'L' || el.x > ch.chartArea.right - 110 ? 'right' : 'left'; ctx.fillText(I18N.t(p.s || ''), el.x + (ctx.textAlign === 'right' ? -r - 4 : r + 4), el.y); });
   ctx.restore(); } };
+// outlines and names the region picked in the finder
+const qxFind = { id: 'qxFind', afterDatasetsDraw(ch) {
+  const pts = ch.data.datasets[0].data, i = pts.findIndex(p => p.id === qxHi); if (i < 0) return;
+  const el = ch.getDatasetMeta(0).data[i], p = pts[i], ctx = ch.ctx, name = I18N.t(p.n); ctx.save();
+  ctx.beginPath(); ctx.arc(el.x, el.y, 13, 0, 2 * Math.PI); ctx.lineWidth = 2.5; ctx.strokeStyle = INK; ctx.stroke();
+  ctx.font = '700 13px ' + Chart.defaults.font.family; const w = ctx.measureText(name).width + 16, left = el.x + 20 + w > ch.chartArea.right, bx = left ? el.x - 20 - w : el.x + 20, by = Math.min(el.y + 6, ch.chartArea.bottom - 26);
+  ctx.fillStyle = INK; ctx.fillRect(bx, by, w, 24); ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(name, bx + 8, by + 12);
+  ctx.restore(); } };
 function qxScatCfg(c, narrow) {
   const sized = c.pts.some(p => p.r);
-  return { type: 'scatter', plugins: [qxPtLabels],
+  return { type: 'scatter', plugins: c.find ? [qxPtLabels, qxFind] : [qxPtLabels],
     data: { datasets: [{ label: c.title, clip: c.clip, data: c.pts, pointBackgroundColor: c.pts.map(p => p.c), pointBorderColor: sized ? '#fff' : INK, pointBorderWidth: sized ? 1.5 : 0.75, pointRadius: sized ? c.pts.map(p => narrow ? p.r * 0.7 : p.r) : (narrow ? 5 : 6.5), pointHoverRadius: sized ? c.pts.map(p => p.r + 2) : 8 }].concat(c.line ? [{ type: 'line', label: c.lineLabel || 'Linear fit', data: c.line, borderColor: INK, borderWidth: 2, borderDash: [6, 4], pointRadius: 0, pointHoverRadius: 0, fill: false, tension: 0 }] : []) },
     options: { layout: { padding: { top: 8, right: 12 } },
       plugins: { legend: { display: false }, qxPtLab: { on: sized && !narrow }, tooltip: { filter: t => t.datasetIndex === 0, callbacks: { label: t => c.tip ? c.tip(t.raw) : ` ${t.raw.n}: ${t.raw.x} Mbps, ${t.raw.y} per 100 people` } } },
-      scales: { x: { beginAtZero: c.xmin == null, min: c.xmin, max: c.xmax, afterBuildTicks: c.xint ? ax => { ax.ticks = d3.range(1, 11).map(value => ({ value })); } : undefined, title: { display: true, text: c.xl, font: { weight: '600' } } }, y: { beginAtZero: c.ymin == null, min: c.ymin, max: c.ymax, afterBuildTicks: c.yint ? ax => { ax.ticks = d3.range(Math.ceil(ax.min), Math.floor(ax.max) + 1).map(value => ({ value })); } : undefined, title: { display: true, text: c.yl, font: { weight: '600' } } } } } };
+      scales: { x: { beginAtZero: c.xmin == null, min: c.xmin, max: c.xmax, title: { display: true, text: c.xl, font: { weight: '600' } } }, y: { beginAtZero: c.ymin == null, min: c.ymin, max: c.ymax, afterBuildTicks: c.yint ? ax => { ax.ticks = d3.range(Math.ceil(ax.min), Math.floor(ax.max) + 1).map(value => ({ value })); } : undefined, title: { display: true, text: c.yl, font: { weight: '600' } } } } } };
 }
+// 3 x 3 matrix: experience band across, AI-use band up; each Admin 1 region is a labelled tag in its cell. No geography is drawn.
+function qxMatrix(sub) {
+  const SPD = ['Poor experience (under 45)', 'Fair (45–58)', 'Above national (over 58)'], AI = ['Below national AI use (deciles 1–2)', 'Same as national (decile 3)', 'Above national (deciles 4–10)'];
+  const share = a => Math.round(100 * d3.sum(a, d => d.p) / sub.tot), count = a => a.length + (a.length === 1 ? ' region' : ' regions');
+  const tag = d => { const el = d.a == null ? 'span' : 'button'; return `<${el} ${d.a == null ? '' : `type="button" data-qx-hi="${d.id}" aria-pressed="${qxHi === d.id}" `}title="${esc(d.n + ': experience score ' + d.q + '; ' + (d.a == null ? 'AI use hidden' : 'AI use decile ' + d.a) + '; ' + d.p + ' thousand people')}" style="display:inline-block;font-family:inherit;background:#fff;border:1px ${d.a == null ? 'dashed ' + T.gray400 : 'solid ' + T.gray200 + ';cursor:pointer'};${qxHi === d.id ? 'outline:2.5px solid ' + INK + ';' : ''}padding:0.2rem 0.5rem;font-size:0.8125rem;font-weight:600;color:${INK};white-space:nowrap;">${d.id}</${el}>`; };
+  // population share as a bar on the same 0-100% scale in every box
+  const popBar = a => { const v = share(a); return `<div aria-hidden="true" style="height:14px;background:#fff;border:1px solid ${T.gray200};"><div style="width:${v}%;height:100%;background:${NAVY};"></div></div><div style="font-size:0.8125rem;color:${INK};margin-top:0.35rem;"><b>${v}%</b> of the country’s working-age people</div><div style="font-size:0.8125rem;color:${INK};margin-top:0.6rem;">${count(a)}:</div>`; };
+  const tags = a => `<div style="display:flex;flex-wrap:wrap;gap:0.35rem;margin-top:0.5rem;">${a.slice().sort((x, y) => y.p - x.p).map(tag).join('')}</div>`;
+  const cell = (ai, sp) => { const a = sub.map.filter(d => { const k = sub.cls(d); return k[0] === sp && k[1] === ai; });
+    return `<td style="vertical-align:top;padding:0.75rem;border:3px solid #fff;background:${T.gray50};">${a.length ? `${popBar(a)}${tags(a)}` : `<span style="font-size:0.8125rem;color:${INK};">No regions</span>`}</td>`; };
+  const th = `font-size:0.8125rem;font-weight:600;color:${INK};padding:0.4rem 0.75rem;text-align:left;`;
+  const hid = sub.map.filter(d => d.a == null);
+  return `<div style="overflow-x:auto;margin-top:0.75rem;"><table style="width:100%;min-width:640px;border-collapse:collapse;table-layout:fixed;" aria-label="Admin 1 regions of ${CX} by quality of experience band and AI use band.">
+    <thead><tr><th style="${th}width:9.5rem;"></th>${SPD.map(t => `<th scope="col" style="${th}">${t}</th>`).join('')}</tr></thead>
+    <tbody>${[2, 1, 0].map(ai => `<tr><th scope="row" style="${th}vertical-align:middle;">${AI[ai]}</th>${[0, 1, 2].map(sp => cell(ai, sp)).join('')}</tr>`).join('')}</tbody></table></div>
+    <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;margin-top:0.75rem;font-size:0.8125rem;color:${T.gray600};"><span>AI use hidden, too little activity (${share(hid)}% of working-age people):</span>${hid.map(tag).join('')}</div>
+    <p style="font-size:0.8125rem;color:${T.gray600};margin:0.5rem 0 0;">Columns show the mobile quality of user experience score (0 to 100). Each bar shows the share of the country’s working-age people living in that box’s regions; a full bar would be 100%. Regions are ordered from largest to smallest population.</p>`;
+}
+// where the country sits among all countries: one ten-step row per measure, the country's decile highlighted
+function qxDecile(r) {
+  const row = (name, d, col, exp) => `<div style="font-weight:600;font-size:0.875rem;color:${INK};margin:0.9rem 0 0.35rem;">${esc(name)}: decile ${d}${exp ? `<span style="font-weight:400;"> &middot; <span style="display:inline-block;width:12px;height:12px;box-sizing:border-box;border:2px dashed ${T.blue};background:${cssVar('--tint-blue-highlight')};vertical-align:-1px;margin:0 0.3rem 0 0.15rem;"></span>expected from internet use: decile ${exp}</span>` : ''}</div><div style="display:flex;gap:2px;" role="img" aria-label="${esc(CX + ', ' + name + ': decile ' + d + ' of 10.' + (exp ? ' Expected from internet use: decile ' + exp + '.' : ''))}">${d3.range(1, 11).map(i => `<div style="flex:1;text-align:center;padding:0.6rem 0;font-weight:700;font-size:0.875rem;background:${i === d ? col : T.gray100};color:${i === d ? '#fff' : T.gray600};${i === exp ? 'outline:3px dashed ' + T.blue + ';outline-offset:-3px;background:' + cssVar('--tint-blue-highlight') + ';' : ''}">${i}</div>`).join('')}</div>`;
+  return `<div class="qx-chartbox" style="margin-bottom:1rem;"><div class="qx-ct">AI use, internet use and user experience: where ${CX} ranks</div><div class="qx-cs">Decile among countries (1 = lowest, 10 = highest). For AI use, the Index releases the rank group only, not the share of people who use AI.</div>
+    ${row('Consumer AI use (Index)', r.ai, MCOL.consumer, r.exp)}${row('Internet use (ITU)', r.net, T.gray600)}${row('Quality of user experience (Ookla)', r.conn, T.gray600)}
+    <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:${T.gray600};margin-top:0.35rem;"><span>Lowest</span><span>Highest</span></div><p class="qx-csrc"><b>Source:</b> Index (consumer AI activity diffusion, country decile; based on the working-age population). Ookla quality of user experience (QoE): how well web browsing, video streaming, video calls and gaming work on people’s own devices; deciles would be calculated from country scores. Internet use: ITU share of individuals using the internet, placed in deciles across countries. The expected decile is the typical (median) AI use decile of countries in the same internet-use decile; it describes a global pattern, not a target or a causal effect. Country coverage may differ between the two. Values are illustrative.</p></div>`;
+}
+// one bar splitting the population by internet use and 4G coverage, with brackets for the two approximate maximums
+function qxAccess(v) {
+  const seg = (w, bg, fg) => `<div style="width:${w}%;background:${bg};color:${fg};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.9375rem;">${w}%</div>`;
+  const brk = (w, t) => `<div style="width:${w}%;box-sizing:border-box;border:2px solid ${T.gray600};border-top:0;height:8px;margin-top:0.6rem;"></div><div style="font-size:0.8125rem;color:${INK};margin-top:0.25rem;">${t}</div>`;
+  const key = (bg, t) => `<span><span class="qx-sq" style="width:12px;height:12px;background:${bg};"></span>${t}</span>`, coral = cssVar('--orange-64');
+  return `<div class="qx-chartbox"><div class="qx-ct">Who is online in ${CX}, and who could be</div><div class="qx-cs">Share of the total population (%).</div>
+    <div style="display:flex;height:48px;margin-top:0.75rem;" role="img" aria-label="${CX}, share of total population: ${v.onl}% use the internet, about ${v.ug}% are covered by 4G but not online, and ${v.cg}% are not covered by 4G.">${seg(v.onl, T.gray600, '#fff')}${seg(v.ug, T.blue, '#fff')}${seg(v.cg, coral, INK)}</div>
+    ${brk(v.onl, `<b>${v.onl}%</b>: potential AI users today (people online; not a count of AI users)`)}${brk(v.cov, `<b>${v.cov}%</b>: potential AI users if everyone covered by 4G got online`)}
+    <div class="qx-leg" style="margin-top:0.9rem;">${key(T.gray600, 'Uses the internet (any device, past 3 months)')}${key(T.blue, 'Covered by 4G but not online')}${key(coral, 'Not covered by 4G')}</div>
+    <p class="qx-csrc"><b>Source:</b> ITU (4G population coverage; individuals using the internet, from household surveys). The two are measured separately, and surveys cover different ages by country; the split assumes everyone online is within 4G coverage, so it is approximate. Values are illustrative.</p></div>`;
+}
+// proficiency of AI requests: low, medium and high shares for the selected occupation and for the occupations shown combined
+function qxProf(rows) {
+  const LV = [['Low', cssVar('--blue-88'), INK], ['Medium', T.blue, '#fff'], ['High', NAVY, '#fff']];
+  const bar = ([n, v], i) => { const all = i === rows.length - 1; return `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.35rem 1rem;padding:0.4rem 0;${all ? 'border-top:2px solid ' + NAVY + ';margin-top:0.4rem;padding-top:0.75rem;' : ''}"><div style="flex:0 0 17rem;font-weight:${all ? 700 : 600};font-size:0.875rem;color:${cssVar('--blue-12')};">${esc(n)}</div><div style="flex:1 1 300px;display:flex;height:2rem;" role="img" aria-label="${esc(n + ': ' + v.map((x, k) => x + '% ' + LV[k][0].toLowerCase()).join(', ') + ' proficiency.')}">${v.map((x, k) => `<div style="width:${x}%;background:${LV[k][1]};color:${LV[k][2]};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.8125rem;">${x}%</div>`).join('')}</div></div>`; };
+  return `<div class="qx-chartbox qx-ds"><div class="qx-ct">Proficiency of AI requests by occupation, ${CX}</div><div class="qx-cs">Share of each occupation’s work-related consumer AI requests (%), highest share of high-proficiency requests first. Rated for each occupation as a whole, not by activity.</div><div style="margin-top:0.5rem;">${rows.map(bar).join('')}</div>
+    <div class="qx-leg" style="margin-top:0.75rem;">${LV.map(l => `<span><span class="qx-sq" style="width:12px;height:12px;background:${l[1]};"></span>${l[0]} proficiency</span>`).join('')}</div><p class="qx-csrc"><b>Source:</b> Index: proficiency by occupational topic. Eight of the 15 topics; the combined bar weights each by its latest share of work-related activity. Values are illustrative.</p></div>`;
+}
+// each occupation's share at the two dates, with the change as a short bar; largest increase first
+function qxOccTable(c) {
+  const mx = Math.max(...c.rows.map(r => Math.abs(r.d))), num = `${dsCell()}text-align:right;white-space:nowrap;color:${INK};`;
+  // diverging bar around a shared zero line: decreases run left, increases right
+  const half = (r, side) => { const on = side < 0 ? r.d < 0 : r.d > 0;
+    const val = on ? `<div style="flex:none;width:calc((100% - 5.5rem) * ${(Math.abs(r.d) / mx).toFixed(3)});height:16px;background:${r.d > 0 ? T.blue : cssVar('--orange-64')};"></div><b style="white-space:nowrap;padding:0 0.45rem;">${r.d > 0 ? '+' : '−'}${Math.abs(r.d)} ${Math.abs(r.d) === 1 ? 'point' : 'points'}</b>`
+      : side > 0 && r.d === 0 ? `<span style="color:${T.gray600};padding-left:0.45rem;white-space:nowrap;">No change</span>` : '';
+    return `<div style="flex:1 1 0;min-width:0;display:flex;align-items:center;flex-direction:${side < 0 ? 'row-reverse' : 'row'};${side > 0 ? `border-left:2px solid ${T.gray600};` : ''}">${val}</div>`; };
+  const change = r => `<div style="display:flex;align-items:stretch;height:calc(3.5rem - 1px);">${half(r, -1)}${half(r, 1)}</div>`;
+  const rows = c.rows.map((r, i) => `<tr style="background:${dsRow(i)};"><th scope="row" style="${dsCell()}text-align:left;font-weight:600;color:${cssVar('--blue-12')};">${esc(r.n)}</th><td style="${num}">${r.from}%</td><td style="${num}"><b>${r.to}%</b></td><td style="${dsCell()}font-size:0.875rem;color:${INK};">${change(r)}</td></tr>`).join('');
+  return `<div class="qx-chartbox qx-ds"><div class="qx-ct">${c.title || `Share of work-related consumer AI activity in ${CX}, by occupation`}</div><div class="qx-cs">${c.sub || 'Eight of the 15 occupational topics, largest increase first. A growing share does not by itself mean faster adoption.'}</div>
+    <div style="overflow-x:auto;margin-top:0.75rem;"><table style="width:100%;min-width:560px;border-collapse:collapse;font-size:0.9375rem;"><thead><tr>${dsHead(c.col || 'Occupation', '', 'left')}${dsHead('2025 Q1', '', 'right')}${dsHead('2026 Q3', '', 'right')}${dsHead('Change', '← Decrease&emsp;|&emsp;Increase →', 'center', '', 'width:44%;')}</tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="qx-csrc"><b>Source:</b> ${c.src || 'Index: work use type, occupational topics. Values are illustrative.'}</p></div>`;
+}
+// WBG design system table styles, shared by the skills and curricula tables
+const dsHead = (t, sub, al, bg, extra) => `<th scope="col" style="padding:0.7rem 0.85rem;background:${bg || cssVar('--blue-12')};color:#fff;font-family:var(--font-display);font-size:0.9375rem;font-weight:700;line-height:1.3;vertical-align:middle;text-align:${al || 'center'};${extra || ''}">${t}${sub ? `<div style="font-family:var(--font-body);font-weight:400;font-size:0.75rem;margin-top:0.15rem;">${sub}</div>` : ''}</th>`;
+const dsCell = () => `height:3.5rem;box-sizing:border-box;padding:0 0.85rem;vertical-align:middle;border-bottom:1px solid ${cssVar('--border-default')};`;
+const dsRow = i => i % 2 ? cssVar('--tint-blue-row') : '#fff';
+// requested skills and certifications side by side, showing only whether each is rising or falling
+function qxDirections(c) {
+  const v = n => cssVar(n), box = 'display:inline-flex;align-items:center;justify-content:center;gap:0.4rem;width:7.25rem;height:2rem;box-sizing:border-box;font-weight:600;font-size:0.875rem;';
+  const mark = x => { const k = x === 0 ? ['→', 'No change', T.gray50, v('--border-strong'), INK, INK] : x > 0 ? ['▲', 'Rising', v('--tint-blue-highlight'), v('--brand-primary'), v('--brand-navy'), v('--brand-primary')] : ['▼', 'Falling', v('--warning-bg'), v('--warning-fg'), v('--gray-15'), v('--warning-fg')];
+    return `<span style="${box}background:${k[2]};border:1px solid ${k[3]};color:${k[4]};"><span aria-hidden="true" style="color:${k[5]};">${k[0]}</span>${k[1]}</span>`; };
+  // one note per matched work activity; topics that share an activity share its note
+  const notes = []; c.rows.forEach(r => { if (!r.rel) return; let n = notes.find(x => x.a === r.rel[0]); if (!n) { n = { a: r.rel[0], m: r.rel[1], t: [] }; notes.push(n); } n.t.push(r.n); });
+  const sup = n => `<sup style="position:absolute;left:100%;top:0;margin-left:0.2rem;font-size:0.75rem;font-weight:700;color:${v('--brand-navy')};">${n}</sup>`, none = notes.length + 1;
+  const rows = c.rows.map((r, i) => { const n = r.rel ? notes.findIndex(x => x.a === r.rel[0]) + 1 : none;
+    const rel = r.rel ? mark(r.rel[2]) : `<span style="${box}border:1px dashed ${T.gray400};color:${T.gray600};background:#fff;">No match</span>`;
+    return `<tr style="background:${dsRow(i)};"><th scope="row" style="${dsCell()}text-align:left;font-weight:600;font-size:0.9375rem;color:${v('--brand-navy')};" title="${esc('Job postings: ' + r.skill + '. Certifications: ' + r.field + '.')}">${esc(r.n)}</th>${r.v.map(x => `<td style="${dsCell()}text-align:center;">${mark(x)}</td>`).join('')}<td style="${dsCell()}text-align:center;border-left:3px solid ${v('--brand-primary')};background:${v('--tint-blue-inset')};"><span style="position:relative;display:inline-block;vertical-align:middle;">${rel}${sup(n)}</span></td></tr>`; }).join('');
+  const other = c.onlySkill.map(x => `${esc(x[0])} (${x[1] > 0 ? 'rising' : 'falling'})`).join(', '), other2 = c.onlyField.map(x => `${esc(x[0])} (${x[1] > 0 && x[2] > 0 ? 'rising' : x[1] < 0 && x[2] < 0 ? 'falling' : 'differs'})`).join(', ');
+  const li = notes.map(n => `<li><b>${esc(n.a)}</b> (${n.m.toLowerCase()}): ${esc(n.t.join(', '))}</li>`).join('') + `<li><b>No matching activity:</b> ${esc(c.rows.filter(r => !r.rel).map(r => r.n).join(', '))}</li>`;
+  const h = t => `<div style="font-family:var(--font-display);font-weight:700;font-size:0.9375rem;color:${v('--brand-navy')};margin-bottom:0.35rem;">${t}</div>`;
+  return `<div class="qx-chartbox qx-ds"><div class="qx-ct">Direction of change in requested skills, certifications and related AI use, ${CX}</div><div class="qx-cs">2025 Q1 to 2026 Q3. Direction only: the sizes of the changes are not comparable across sources.</div>
+    <div style="overflow-x:auto;margin-top:0.75rem;"><table style="width:100%;min-width:760px;border-collapse:collapse;table-layout:fixed;"><thead><tr>${dsHead('Skill or field', '', 'left', '', 'width:20%;')}${dsHead('Requested by employers', 'LinkedIn job postings')}${dsHead('Course completions', 'Coursera')}${dsHead('Posted certifications', 'LinkedIn profiles')}${dsHead('AI use in related work', 'Index: share of work activity', 'center', v('--brand-primary'), 'border-left:3px solid #fff;width:22%;')}</tr></thead><tbody>${rows}</tbody></table></div>
+    <div style="display:flex;flex-wrap:wrap;gap:1.25rem;margin-top:1rem;background:${T.gray50};border-left:4px solid ${v('--brand-navy')};padding:0.85rem 1rem;font-size:0.8125rem;line-height:1.55;color:${INK};">
+      <div style="flex:1 1 380px;">${h('Notes: matched work activities')}<ol style="margin:0;padding-left:1.2rem;">${li}</ol></div>
+      <div style="flex:1 1 300px;">${h('Topics found in one source only')}<b>Job postings:</b> ${other || 'none'}.<br><b>Certifications:</b> ${other2 || 'none'}.</div></div>
+    <p class="qx-csrc"><b>Source:</b> LinkedIn job postings and posted certifications; Coursera course completions (partnership data); Index: consumer AI activity by O*NET general work activity. Topics and work activities are matched by hand for illustration; LinkedIn and Coursera would need to agree the topic matching. AI use moving differently from demand does not show that AI caused the change. Values are illustrative.</p></div>`;
+}
+// definition of quality of user experience, shown with the Ookla charts
+const QX_OOKLA = () => `<div class="qx-join"><b>What “quality of user experience” (QoE) means.</b> <span>How well common online tasks actually work for people on their own devices. Ookla measures it with active tests run by its software in consumer apps. It differs from quality of service, such as download speed, which describes the connection rather than the task.</span> <span><b>Web browsing:</b> page load time, from when a page begins to load until all its elements have loaded, for a set of widely used websites.</span> <span><b>Video streaming:</b> how well video plays, for example whether playback is poor or interrupted.</span> <span><b>Video calls and gaming:</b> how responsive the connection is for live, two-way use, where delay matters.</span> <span><b>The 0–100 score</b> is a placeholder for this mock. Which measures Ookla contributes, how they are combined into one score, country and regional coverage, and licence terms are still to be agreed.</span></div>`;
 function qxLangMap(m) {
   const R = 25, W = Math.sqrt(3) * R, pad = 4, BN = [10, 25, 40], BC = ['#eef2fa', RAMP[0], RAMP[2], NAVY];
   const band = s => s == null ? -1 : s < BN[0] ? 0 : s < BN[1] ? 1 : s < BN[2] ? 2 : 3;
@@ -1629,6 +1720,19 @@ function qxLangMap(m) {
   const tbl = `<details class="qx-det"><summary>Show the values</summary><table style="${sTableBase}"><thead><tr><th style="${sTh}">District</th><th style="${sThEnd}">AI activity in regional languages</th><th style="${sThEnd}">Main regional language</th></tr></thead><tbody>${rows}</tbody></table></details>`;
   return `<div class="qx-chartbox"><div class="qx-ct">Share of AI activity in regional languages in ${CX}, by district</div><div class="qx-cs">Latest quarter. Districts drawn as equal hexagons.</div>
     <svg viewBox="0 0 ${vw.toFixed(0)} ${vh.toFixed(0)}" style="width:100%;max-width:440px;height:auto;display:block;margin-top:0.75rem;" role="img" aria-label="Hex map of ${CX}: share of AI activity in regional languages by district.">${cells}</svg>${key}<p class="qx-csrc"><b>Source:</b> ${esc(m.src)}</p>${tbl}</div>`;
+}
+function qxSubnat(sub) {
+  const rows = sub.map.map(d => `<tr><td style="${sTd}">${esc(d.n)}</td><td style="${sTdEnd}">${d.q}</td><td style="${sTdEnd}">${d.a == null ? 'hidden' : d.a}</td><td style="${sTdEnd}">${d.p}</td></tr>`).join('');
+  const tbl = `<details class="qx-det"><summary>Show the values</summary><table style="${sTableBase}"><thead><tr><th style="${sTh}">Region</th><th style="${sThEnd}">Mobile quality of experience score (0–100)</th><th style="${sThEnd}">AI use decile (10 = highest)</th><th style="${sThEnd}">Population (thousands)</th></tr></thead><tbody>${rows}</tbody></table></details>`;
+  return `
+      <div class="qx-sub"><span class="qx-subn">b</span>Where inside ${CX}: a regional view, if Admin 1 Index data become available</div>
+      <div class="qx-answer"><div class="qx-chartbox"><div class="qx-ct">Quality of user experience and AI use in ${CX}, by region</div><div class="qx-cs">Ookla mobile quality of user experience score by Admin 1 region, set against each region’s Index AI use decile, latest quarter. The grid groups regions by experience and AI use; the chart below plots each region against the overall trend. Regions are placed on the same decile scale as countries; the country as a whole is in decile 3.</div>
+        ${qxMatrix(sub)}
+        <div class="qx-tg" style="margin-top:1.75rem;"><label class="qx-tgl" for="qx-hisel">Find a region</label><select id="qx-hisel" class="qx-occsel" data-qx-hisel><option value="">None selected</option>${sub.scat.pts.slice().sort((x, y) => x.n.localeCompare(y.n)).map(p => `<option value="${p.id}"${p.id === qxHi ? ' selected' : ''}>${esc(p.n)}</option>`).join('')}</select></div>
+        <div class="qx-cv" style="height:360px;margin-top:0.75rem;"><canvas id="qx-canvas3" role="img" aria-label="${esc(sub.scat.alt)}"></canvas></div>
+        <div class="qx-leg"><span><span class="qx-sq" style="width:12px;height:12px;border-radius:50%;background:${sub.scat.above};"></span>At or above trend: AI use matches or exceeds what its experience score suggests</span><span><span class="qx-sq" style="width:12px;height:12px;border-radius:50%;background:${sub.scat.below};"></span>Below trend: less AI use than its experience score suggests</span><span><span style="display:inline-block;width:22px;border-top:2px dashed ${INK};vertical-align:middle;margin-right:0.35rem;"></span>Trend across regions</span></div>
+        <p style="font-size:0.8125rem;color:${T.gray600};margin:0.5rem 0 0;">Hover over a dot to see its region, or pick a region from the list or the grid above. The trend is a curve fitted to the logarithm of the experience score, with each region counted equally.</p><p class="qx-csrc" style="margin-top:1.75rem;"><b>Source:</b> ${esc(sub.scat.src)} Populations are invented; real ones would come from WorldPop or census data.</p>${tbl}</div>${qxRead(sub.note)}</div>
+      <div class="qx-join"><b>How the data line up.</b> <span><b>Ookla to regions:</b> measurements are assigned to Admin 1 regions by location and combined, weighted by population from WorldPop or the census rather than by number of tests.</span> <span><b>Index to regions:</b> requires the Index to report a consumer use decile by Admin 1, with the same minimum-activity rule, so regions with little activity drop out.</span> <span><b>Denominator:</b> Admin 1 population from the census or WorldPop.</span></div>`;
 }
 // ---- Question 6, part c: is language a barrier? Illustrative country data, computed once.
 // Each country gets a text and an audio training-data ranking (1 = most data); consumer AI use and API tokens are built from the same
@@ -1711,38 +1815,21 @@ function qxBarrier(b) {
     </div>`;
 }
 function qxTable(c) {
-  if (c.pts) {
-    const rows = c.pts.map(p => `<tr><td style="${sTd}">${esc(p.n)}</td><td style="${sTdEnd}">${p.x}</td><td style="${sTdEnd}">${p.y}</td></tr>`).join('');
-    return `<table style="${sTableBase}"><thead><tr><th style="${sTh}"></th><th style="${sThEnd}">${esc(c.xh)}</th><th style="${sThEnd}">AI readiness (0 to 100)</th></tr></thead><tbody>${rows}</tbody></table>`;
-  }
   const head = `<th style="${sTh}"></th>` + c.series.map(s => `<th style="${sThEnd}">${esc(s.name)}</th>`).join('');
   const rows = c.labels.map((l, i) => `<tr><td style="${sTd}">${esc([].concat(l).join(', '))}</td>${c.series.map(s => `<td style="${sTdEnd}">${s.data[i] == null ? 'n/a' : s.data[i] + c.unit}</td>`).join('')}</tr>`).join('');
   return `<table style="${sTableBase}"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 const qxLinks = ls => ls.map(l => `<a href="${l[1]}" target="_blank" rel="noopener">${esc(l[0])}</a>`).join(' &middot; ');
 const qxHeight = c => c.h ? c.h : c.rowH ? c.labels.length * c.rowH + 60 : c.kind === 'line' || !c.horizontal ? 340 : Math.max(280, c.labels.length * (c.stacked ? 54 : 58) + 60);
-function qxChartBox(c, id, extra, noVals) {
+function qxChartBox(c, id, extra) {
   const leg = `<div class="qx-leg">${(c.legend || c.series).map(s => `<span><span class="qx-sq" style="width:12px;height:12px;background:${qxCol(s.color)};"></span>${esc(s.name)}</span>`).join('')}</div>`;
-  const tbl = noVals ? '' : `<details class="qx-det"><summary>Show the values</summary>${qxTable(c)}</details>`;
+  const tbl = `<details class="qx-det"><summary>Show the values</summary>${qxTable(c)}</details>`;
   return `<div class="qx-chartbox${c.ds ? ' qx-ds' : ''}"><div class="qx-ct">${esc(c.title)}</div><div class="qx-cs">${esc(c.sub)}</div>${extra || ''}<div class="qx-cv" style="height:${qxHeight(c)}px;"><canvas id="${id}" role="img" aria-label="${esc(c.alt)}"></canvas></div>${leg}${c.src ? `<p class="qx-csrc"><b>Source:</b> ${esc(c.src)}</p>` : ''}${tbl}</div>`;
 }
 const qxRead = n => '' && `<div class="qx-read"><h4>${esc(n.head)}</h4>${n.text.map(t => `<p>${esc(t)}</p>`).join('')}</div>`;
 function qxTiles(ts, hd) {
   if (!ts || !ts.length) return '';
   return `<h5 class="qx-tl">${esc(hd || 'More context for ' + CX)}</h5><div class="qx-tiles">${ts.map(t => `<div><div class="qx-big">${esc(t.v)}</div><p>${esc(t.l)}</p><span class="qx-tsrc">${qxSq(t.k, 10)}${esc(t.s)}<em>Illustrative</em></span></div>`).join('')}</div>`;
-}
-// Q1: part a compares Country X with a peer group (tab); part b correlates AI readiness with AI use (national or US states)
-const qxPeerTab = b => b.tabs.find(t => t.k === qxPeer) || b.tabs[0];
-function qxPeerBody(b) {
-  const t = qxPeerTab(b), sub = qxScope === 'sub';
-  const tabs = `<div class="qx-tg" role="group" aria-label="Peer group">${b.tabs.map(x => `<button type="button" class="qx-tgb" data-qx-peer="${x.k}" aria-pressed="${x.k === t.k}">${esc(x.t)}</button>`).join('')}</div>`;
-  const scope = `<div class="qx-tg" role="group" aria-label="National or subnational">${[['nat', 'National'], ['sub', 'Subnational (US states)']].map(([k, l]) => `<button type="button" class="qx-tgb" data-qx-scope="${k}" aria-pressed="${k === qxScope}">${l}</button>`).join('')}</div>`;
-  const body = sub ? `<div class="qx-answer">${qxChartBox(b.us, 'qx-canvas-us', null, true)}</div>` : `<div class="qx-heats">${qxChartBox(b.nat.cons, 'qx-canvas-nc', null, true)}${qxChartBox(b.nat.api, 'qx-canvas-na', null, true)}</div>`;
-  return `<div class="qx-sub"><span class="qx-subn">a</span>Is AI use in ${CX} comparable to its peers?</div>
-      ${tabs}<p class="qx-nu">${esc(t.d)}</p>
-      <div class="qx-heats">${qxChartBox(t.cov, 'qx-canvas-cov', null, true)}${qxChartBox(t.ratio, 'qx-canvas-ratio', null, true)}</div>
-      <div class="qx-sub"><span class="qx-subn">b</span>How does AI readiness from Ookla’s data correlate with AI use?</div>
-      ${scope}<div class="qx-answer">${body}</div>${qxTiles(b.tiles)}`;
 }
 function qxBody(i) {
   const q = QX[i], b = q.build(), w = q.worked ? QX_W3 : null;
@@ -1754,29 +1841,40 @@ function qxBody(i) {
   const also = false ? `<p class="qx-nu"><b>Also available:</b> ${al.map(a => `<a href="${a[1]}" target="_blank" rel="noopener">${esc(a[0])}</a> (${esc(a[2])})`).join('; ')}.</p>` : '';
   let step3;
   if (w) {
-    const sgTabs = `<div class="qx-tg" role="group" aria-label="LinkedIn skill view"><button type="button" class="qx-tgb" data-qx-sg="vf" aria-pressed="${qxSG === 'vf'}">Verified Skills</button><button type="button" class="qx-tgb" data-qx-sg="gen" aria-pressed="${qxSG === 'gen'}">Skill Genome Flow</button></div>`;
+    const pick = `<div class="qx-tg"><label class="qx-tgl" for="qx-occsel">Occupation</label><select id="qx-occsel" class="qx-occsel" data-qx-occsel>${w.B.map((o, k) => `<option value="${k}"${k === qxOcc ? ' selected' : ''}>${esc(o.id)}</option>`).join('')}</select></div>`;
     step3 = `
-      <div class="qx-sub"><span class="qx-subn">1</span>Is an increase in AI use for specific industries, from the AI Index, showing a change in hiring rate from LinkedIn data?</div>
-      <div class="qx-answer"><div class="qx-heats">${qxChartBox(b.ind, 'qx-canvas-ind', null, true)}${qxChartBox(b.hireInd, 'qx-canvas-hire', null, true)}</div></div>
-      <div class="qx-sub"><span class="qx-subn">2</span>How are skills mentioned in job postings changing, how is AI use in those occupational topics and industries changing, and are they telling the same story?</div>
-      <div class="qx-answer"><div class="qx-heats">${qxChartBox(b.C, 'qx-canvas5', `<div class="qx-new"><b>New in postings since 2025 Q1:</b> ${b.fresh.map(f => `<span>${esc(f)}</span>`).join('')}</div>`, true)}${qxChartBox(b.useChg, 'qx-canvas-use', null, true)}</div></div>
-      <div class="qx-sub"><span class="qx-subn">3</span>What is the story of the state of AI skills and the state of AI skill acquisition (LinkedIn + Coursera)?</div>
-      <div class="qx-answer"><div class="qx-heats"><div>${sgTabs}${qxChartBox(qxSG === 'vf' ? b.vf : b.genome, 'qx-canvas-sg', null, true)}</div>${qxChartBox(b.cour, 'qx-canvas-cour', null, true)}</div></div>
-      <div class="qx-sub"><span class="qx-subn">4</span>Can Work Activities from O*NET used in the AI Index be directly linked to LinkedIn skills?</div>
-      <div class="qx-answer"><div class="qx-heats">${qxChartBox(b.iwa, 'qx-canvas-iwa', null, true)}${qxChartBox(b.gs, 'qx-canvas-gs', null, true)}</div><p class="qx-nu"><b>Not linked yet.</b> The two lists sit side by side. A crosswalk between O*NET IWAs and LinkedIn’s skill hierarchy would be needed to connect them.</p></div>
+      <div class="qx-sub"><span class="qx-subn">a</span>Which occupations account for a growing share of work-related AI use</div>
+      <div class="qx-answer">${qxOccTable(b.A)}${qxRead(b.noteA)}</div>
+      <div class="qx-sub"><span class="qx-subn">b</span>Which work activities AI supports, and how they are changing</div>
+      <div class="qx-answer">${qxChartBox(b.B, 'qx-canvas2', pick)}${qxOccTable(b.acts)}${qxRead(b.noteB)}</div>
+      <div class="qx-sub"><span class="qx-subn">c</span>How proficiency compares across occupations</div>
+      <div class="qx-answer">${qxProf(b.prof)}</div>
+      <div class="qx-sub"><span class="qx-subn">d</span>Which skills employers request less, more, and for the first time</div>
+      <div class="qx-answer">${qxChartBox(b.C, 'qx-canvas5', `<div class="qx-new"><b>New in postings since 2025 Q1:</b> ${b.fresh.map(f => `<span>${esc(f)}</span>`).join('')}</div>`)}${qxRead(b.noteC)}</div>
+      <div class="qx-sub"><span class="qx-subn">e</span>Which fields people are getting certified in</div>
+      <div class="qx-answer">${qxChartBox(b.D, 'qx-canvas6')}${qxRead(b.noteD)}</div>
+      <div class="qx-sub"><span class="qx-subn">f</span>How requested skills, certifications and related AI use are moving</div>
+      <div class="qx-answer">${qxDirections(b.dirs)}</div>
 `;
   } else {
-    step3 = b.peers ? qxPeerBody(b) : b.chart2 ? `<div class="qx-sub"><span class="qx-subn">a</span>${esc(b.subA)}</div><div class="qx-answer">${qxChartBox(b.chart, 'qx-canvas')}${qxRead(b.note)}</div><div class="qx-sub"><span class="qx-subn">b</span>${esc(b.subB)}</div><div class="qx-answer">${b.chart2.rows ? qxLangBars(b.chart2) : qxChartBox(b.chart2, 'qx-canvas2')}${qxRead(b.note2)}${b.html2 || ''}</div>${b.chart3 ? `<div class="qx-sub"><span class="qx-subn">c</span>${esc(b.subC)}</div><div class="qx-answer">${qxChartBox(b.chart3, 'qx-canvas8')}${qxRead(b.note3)}</div>` : ''}${b.parity ? '' : qxTiles(b.tiles, b.tilesHd)}${b.lmap ? `<div class="qx-sub"><span class="qx-subn">c</span>Where consumer AI activity uses regional languages, if the Index reports language by district</div><div class="qx-answer">${qxLangMap(b.lmap)}${qxRead(b.lmap.note)}</div>` : ''}${b.parity ? qxBarrier(b) : ''}`
+    step3 = b.chart2 ? `<div class="qx-sub"><span class="qx-subn">a</span>${esc(b.subA)}</div><div class="qx-answer">${qxChartBox(b.chart, 'qx-canvas')}${qxRead(b.note)}</div><div class="qx-sub"><span class="qx-subn">b</span>${esc(b.subB)}</div><div class="qx-answer">${b.chart2.rows ? qxLangBars(b.chart2) : qxChartBox(b.chart2, 'qx-canvas2')}${qxRead(b.note2)}${b.html2 || ''}</div>${b.chart3 ? `<div class="qx-sub"><span class="qx-subn">c</span>${esc(b.subC)}</div><div class="qx-answer">${qxChartBox(b.chart3, 'qx-canvas8')}${qxRead(b.note3)}</div>` : ''}${b.parity ? '' : qxTiles(b.tiles, b.tilesHd)}${b.lmap ? `<div class="qx-sub"><span class="qx-subn">c</span>Where consumer AI activity uses regional languages, if the Index reports language by district</div><div class="qx-answer">${qxLangMap(b.lmap)}${qxRead(b.lmap.note)}</div>` : ''}${b.parity ? qxBarrier(b) : ''}`
+      : b.sub ? `<div class="qx-tg" role="group" aria-label="Question 1 views"><button type="button" class="qx-tgb" data-qx-tab="0" aria-pressed="${qxTab === 0}">Who could use AI</button><button type="button" class="qx-tgb" data-qx-tab="1" aria-pressed="${qxTab === 1}">Quality of user experience (Ookla)</button></div>` + (qxTab === 1
+        ? `<div class="qx-sub"><span class="qx-subn">a</span>Overall quality of experience: how ${CX} compares</div><div class="qx-answer">${qxChartBox(b.speed.score, 'qx-canvas9')}</div><div class="qx-sub"><span class="qx-subn">b</span>Web browsing: how ${CX} compares</div><div class="qx-answer">${qxChartBox(b.speed.load, 'qx-canvas10')}</div>${QX_OOKLA()}`
+        : `<div class="qx-sub"><span class="qx-subn">a</span>Where ${CX} stands: AI use, internet access and user experience</div><div class="qx-answer">${qxDecile(b.rank)}${qxAccess(b.access)}${qxRead(b.note)}</div>${qxTiles(b.tiles)}${qxSubnat(b.sub)}`)
       : `<div class="qx-answer">${qxChartBox(b.chart, 'qx-canvas')}${qxRead(b.note)}</div>${qxTiles(b.tiles)}`;
   }
   const src = w ? `<section class="qx-step"><details class="qx-fact"><summary>Data sources and notes</summary>
+      <h5 class="qx-fh">How the data line up</h5><ul>${w.joins.map(j => `<li><span><b>${esc(j[0])}:</b> ${esc(j[1])}</span></li>`).join('')}</ul>
       <h5 class="qx-fh">Sources</h5><ul>${w.sources.map(f => `<li><span>${esc(f[0])} ${qxLinks(f[1])}</span></li>`).join('')}</ul></details></section>` : '';
   return `
   <article class="qx-card">
+    <div class="qx-qhead">
+      <div class="qx-kick"><span>Question ${i + 1} of ${QX.length}</span></div>
+    </div>
     <section class="qx-step"><div class="qx-sh"><span class="qx-num">1</span><h3>Questions identified by stakeholders</h3></div>
       <h2 class="qx-h2">${esc(b.title)}</h2></section>
     <section class="qx-step"><div class="qx-sh"><span class="qx-num">2</span><h3>Investments and decisions these questions are useful for</h3></div>
-      <ul class="qx-bul">${(q.context || q.use || b.use).map(u => `<li>${esc(u)}</li>`).join('')}</ul></section>
+      <h4 class="qx-context-h">Context and potential impact</h4><ul class="qx-bul">${(q.context || q.use || b.use).map(u => `<li>${esc(u)}</li>`).join('')}</ul></section>
     <section class="qx-step"><div class="qx-sh"><span class="qx-num">3</span><h3>Data we can combine</h3></div>
       <div class="qx-combine">
         <div class="qx-panel qx-p-idx"><h4>From the Index</h4><ul class="qx-ul">${idx}</ul></div>
@@ -1784,7 +1882,7 @@ function qxBody(i) {
         <div class="qx-panel qx-p-sup"><h4>Supplemental data</h4><ul class="qx-ul">${sup}</ul></div>
       </div>${also}</section>
     <section class="qx-step"><div class="qx-sh"><span class="qx-num">4</span><h3>What the data can answer</h3></div>
-      <ul class="qx-asks">${q.ask.map(a => typeof a === 'string' ? `<li>${esc(a)}</li>` : `<li>${esc(a.q)}${a.sub ? `<ul>${a.sub.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}</li>`).join('')}</ul>
+      <ul class="qx-asks">${q.ask.map(a => `<li>${esc(a)}</li>`).join('')}</ul>
       <div class="qx-outputhead"><h4>Illustrative output for ${esc(CX)}</h4><span class="qx-ill">Illustrative</span></div>${step3}</section>${src}
     <div class="qx-nav">
       <button type="button" class="qx-navbtn" data-qx-go="-1"><i class="loop loop-angle-left" aria-hidden="true"></i> Previous question</button>
@@ -1815,35 +1913,40 @@ function qxRender(root) {
   qxCharts.forEach(ch => ch.destroy()); qxCharts = [];
   if (qxSel < 0) return;
   const q = QX[qxSel], b = q.build();
-  const mk = (id, cc) => { const cv = root.querySelector('#' + id); if (!cv) return; const narrow = cv.parentElement.clientWidth < 520; qxCharts.push(new Chart(cv, I18N.chart(cc.kind === 'line' ? qxLineCfg(cc, narrow) : cc.kind === 'scatter' ? qxScatCfg(cc, narrow) : qxBarCfg(cc, narrow)))); };
-  if (q.worked) {
-    mk('qx-canvas-ind', b.ind); mk('qx-canvas-hire', b.hireInd); mk('qx-canvas5', b.C); mk('qx-canvas-use', b.useChg);
-    mk('qx-canvas-sg', qxSG === 'vf' ? b.vf : b.genome); mk('qx-canvas-cour', b.cour); mk('qx-canvas-iwa', b.iwa); mk('qx-canvas-gs', b.gs);
-  } else if (b.peers) {
-    const t = qxPeerTab(b);
-    mk('qx-canvas-cov', t.cov); mk('qx-canvas-ratio', t.ratio);
-    if (qxScope === 'sub') mk('qx-canvas-us', b.us); else { mk('qx-canvas-nc', b.nat.cons); mk('qx-canvas-na', b.nat.api); }
-  } else { if (b.chart) mk('qx-canvas', b.chart); if (b.chart2) mk('qx-canvas2', b.chart2); if (b.parity) { mk('qx-canvas11', qxLangScat()); root.querySelectorAll('.qx-heat').forEach(el => { const c = qxHeatCfg[el.id]; if (c) attachHeatTip(el, c.who, c.head); }); } if (b.chart3) mk('qx-canvas8', b.chart3); }
+  const mk = (id, cc) => { const cv = root.querySelector('#' + id); if (!cv) return; const narrow = cv.parentElement.clientWidth < 520; qxCharts.push(new Chart(cv, I18N.chart(cc.kind === 'line' ? qxLineCfg(cc, narrow) : cc.kind === 'scatter' ? qxScatCfg(cc, narrow) : cc.kind === 'lollipop' ? qxLolliCfg(cc, narrow) : qxBarCfg(cc, narrow)))); };
+  if (q.worked) { mk('qx-canvas2', b.B); mk('qx-canvas5', b.C); mk('qx-canvas6', b.D); } else { if (qxTab === 1 && b.speed) { mk('qx-canvas9', b.speed.score); mk('qx-canvas10', b.speed.load); } else if (b.chart) mk('qx-canvas', b.chart); if (b.sub && qxTab !== 1) mk('qx-canvas3', b.sub.scat); if (b.chart2) mk('qx-canvas2', b.chart2); if (b.reg) mk('qx-canvas7', b.reg.chart); if (b.parity) { mk('qx-canvas11', qxLangScat()); root.querySelectorAll('.qx-heat').forEach(el => { const c = qxHeatCfg[el.id]; if (c) attachHeatTip(el, c.who, c.head); }); } if (b.chart3) mk('qx-canvas8', b.chart3); }
 }
 function qxOpen(root, i) {
   qxSel = i; qxRender(root);
   if (i >= 0) { const el = root.querySelector('#qx-item-' + i); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 }
+// highlight one region in the chart and the grid without redrawing the question
+function qxHighlight(root, id) {
+  qxHi = id; const sel = root.querySelector('#qx-hisel'); if (sel) sel.value = id;
+  root.querySelectorAll('[data-qx-hi]').forEach(b => { const on = b.dataset.qxHi === id; b.setAttribute('aria-pressed', String(on)); b.style.outline = on ? '2.5px solid ' + INK : ''; });
+  const ch = qxCharts.find(c => c.canvas.id === 'qx-canvas3'); if (ch) ch.draw();
+}
 function initQx(root) {
+  root.querySelector('#qx-matrix').addEventListener('change', ev => { const s = ev.target.closest('[data-qx-hisel]'); if (s) qxHighlight(root, s.value); });
+  root.querySelector('#qx-matrix').addEventListener('click', ev => { const b = ev.target.closest('[data-qx-hi]'); if (b) qxHighlight(root, qxHi === b.dataset.qxHi ? '' : b.dataset.qxHi); });
   root.querySelector('#qx-matrix').addEventListener('click', ev => {
-    const sg = ev.target.closest('[data-qx-sg]');
-    if (sg) { qxSG = sg.dataset.qxSg; qxRender(root); const nb = root.querySelector('[data-qx-sg="' + qxSG + '"]'); if (nb) nb.focus(); return; }
+    const t = ev.target.closest('[data-qx-occ]');
+    if (t) { qxOcc = +t.dataset.qxOcc; qxRender(root); const nb = root.querySelector('[data-qx-occ="' + qxOcc + '"]'); if (nb) nb.focus(); return; }
     const lt = ev.target.closest('[data-qx-lt]');
     if (lt) { qxLang = lt.dataset.qxLt; qxRender(root); const nb = root.querySelector('[data-qx-lt="' + qxLang + '"]'); if (nb) nb.focus(); return; }
-    const pe = ev.target.closest('[data-qx-peer]');
-    if (pe) { qxPeer = pe.dataset.qxPeer; qxRender(root); const nb = root.querySelector('[data-qx-peer="' + qxPeer + '"]'); if (nb) nb.focus(); return; }
-    const sc = ev.target.closest('[data-qx-scope]');
-    if (sc) { qxScope = sc.dataset.qxScope; qxRender(root); const nb = root.querySelector('[data-qx-scope="' + qxScope + '"]'); if (nb) nb.focus(); return; }
+    const tb = ev.target.closest('[data-qx-tab]');
+    if (tb) { qxTab = +tb.dataset.qxTab; qxRender(root); const nb = root.querySelector('[data-qx-tab="' + qxTab + '"]'); if (nb) nb.focus(); return; }
     const g = ev.target.closest('[data-qx-go]');
     if (g) { qxOpen(root, (qxSel + (+g.dataset.qxGo) + QX.length) % QX.length); return; }
     const b = ev.target.closest('[data-qx]'); if (!b) return;
     const i = +b.dataset.qx;
     if (i === qxSel) { qxSel = -1; qxRender(root); const nb = root.querySelector('[data-qx="' + i + '"]'); if (nb) nb.focus(); } else { qxOpen(root, i); const nb = root.querySelector('[data-qx="' + i + '"]'); if (nb) nb.focus({ preventScroll: true }); }
+  });
+  root.querySelector('#qx-matrix').addEventListener('change', ev => {
+    const r = ev.target.closest('[data-qx-regsel]');
+    if (r) { qxReg = +r.value; qxRender(root); const nr = root.querySelector('#qx-regsel'); if (nr) nr.focus(); return; }
+    const s = ev.target.closest('[data-qx-occsel]'); if (!s) return;
+    qxOcc = +s.value; qxRender(root); const ns = root.querySelector('#qx-occsel'); if (ns) ns.focus();
   });
   root.addEventListener('toggle', ev => { if (ev.target.id === 'qx-heatdet') qxHeatOpen = ev.target.open; }, true);
   qxRender(root);
